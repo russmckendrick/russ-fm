@@ -5,7 +5,7 @@ import headers from '../../config/index-headers.json';
 import walls from '../../config/artist-walls.json';
 import rooms from '../../config/release-rooms.json';
 import { TV_ROOMS } from '../tv';
-import { getArtistWallUrl, getHeaderDepthUrl, getIndexHeaderUrl, getReleaseRoomUrl, getTvRoomUrl, type HeaderFamily } from '../image-utils';
+import { getArtistWallUrl, getHeaderDepthUrl, getIndexHeaderUrl, getReleaseRoomUrl, getRoomTintUrl, getTvRoomUrl, type HeaderFamily } from '../image-utils';
 
 const sources = {
   'index-headers': { ids: Object.keys(headers), photo: getIndexHeaderUrl },
@@ -33,6 +33,10 @@ describe('separated header artwork', () => {
         const coverage = await layer('mask').extractChannel('alpha').raw().toBuffer();
         expect(coverage.includes(255)).toBe(true);
         expect(holes.some((alpha, i) => alpha < 128 && coverage[i] > 0)).toBe(false);
+        if (family === 'release-rooms' || family === 'tv-rooms') {
+          const tint = await sharp('public' + getRoomTintUrl(family, id)).extractChannel('alpha').raw().toBuffer();
+          expect(tint.equals(holes)).toBe(true);
+        }
       });
     }
   }

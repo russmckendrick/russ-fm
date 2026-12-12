@@ -135,6 +135,15 @@ The album and home heroes' listening-room photos (`hi-res` 4608px, `medium`
 picks a record's room (`tvRoomFor()` in `src/lib/tv.ts`). See
 [release room](./release-room.md).
 
+### getRoomTintUrl
+
+`getRoomTintUrl('release-rooms', 'bedroom')` returns the 1536px-wide
+`-tint.webp` mask for the listening room. The same helper accepts
+`tv-rooms`. Each file stores the photo's alpha channel so the browser can
+tint the scene without decoding another full room photo. Run
+`node scripts/process-room-tints.mjs` after changing the keyed photos.
+The header tests compare the masks with their source alpha channels.
+
 ### getArtistWallUrl
 
 ```typescript

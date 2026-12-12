@@ -6,19 +6,28 @@ import { usePrefersReducedMotion } from './useMediaQuery';
 function followMouse(room: HTMLElement) {
   let x = 0, y = 0, targetX = 0, targetY = 0;
   let frame = 0, last = 0;
+  let pointer: PointerEvent | null = null;
   function draw(now: number) {
-    const blend = 1 - Math.exp(-Math.max(0, now - last) / 75);
+    // High-rate mice can deliver several positions per paint. Read the
+    // stationary crop only once and before writing either style.
+    if (pointer) {
+      const rect = room.getBoundingClientRect();
+      if (rect.width && rect.height) {
+        targetX = 2 * (pointer.clientX - rect.left) / rect.width - 1;
+        targetY = 2 * (pointer.clientY - rect.top) / rect.height - 1;
+      }
+      pointer = null;
+    }
+    const blend = 1 - Math.exp(-Math.max(0, now - last) / 55);
     last = now;
     const settled = Math.max(Math.abs(targetX - x), Math.abs(targetY - y)) < 0.002;
     x = settled ? targetX : x + (targetX - x) * blend;
     y = settled ? targetY : y + (targetY - y) * blend;
-    room.style.setProperty('--room-look', String(x));
-    room.style.setProperty('--room-rise', String(y));
+    room.style.setProperty('--room-look', x.toFixed(4));
+    room.style.setProperty('--room-rise', y.toFixed(4));
     frame = settled ? 0 : requestAnimationFrame(draw);
   }
-  function aim(left: number, top: number) {
-    targetX = left;
-    targetY = top;
+  function schedule() {
     if (!frame) {
       last = performance.now();
       frame = requestAnimationFrame(draw);
@@ -26,12 +35,14 @@ function followMouse(room: HTMLElement) {
   }
   function move(event: PointerEvent) {
     if (event.pointerType !== 'mouse') return;
-    const rect = room.getBoundingClientRect();
-    if (rect.width && rect.height) {
-      aim(2 * (event.clientX - rect.left) / rect.width - 1, 2 * (event.clientY - rect.top) / rect.height - 1);
-    }
+    pointer = event;
+    schedule();
   }
-  const centre = () => aim(0, 0);
+  function centre() {
+    pointer = null;
+    targetX = targetY = 0;
+    if (x || y) schedule();
+  }
   room.addEventListener('pointermove', move);
   room.addEventListener('pointerleave', centre);
   room.addEventListener('pointercancel', centre);

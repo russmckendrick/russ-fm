@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { usePrefersReducedMotion } from '@/hooks/useMediaQuery';
 import type { ArmPose, ArmRegion, Tonearm } from '@/lib/tonearm';
 import type { ReleaseRoom } from '@/lib/releaseRooms';
 
@@ -32,8 +33,8 @@ const TURN_MS = 6000;
 const TURN_FAST_MS = 1200;
 /** How far a gentle warp lifts the playing arm, as a fraction of a full cue lift. */
 const WARP_LIFT = 0.05;
-/** Redraw rate while riding the warp; it moves too little to need 60. */
-const WARP_FPS = 30;
+/** The entire warp is only 1–2 px at the stylus. Skip imperceptible changes. */
+const WARP_STEP = WARP_LIFT / 12;
 
 /** The warp's lift at a point in the turn (0–1): one swell a turn and a smaller ripple, never below the record. */
 const warp = (turn: number) => {
@@ -41,7 +42,7 @@ const warp = (turn: number) => {
   return WARP_LIFT * (0.5 - 0.5 * Math.cos(a)) * (0.8 + 0.2 * Math.sin(2 * a + 0.7));
 };
 
-const easeInOut =(t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 /** The cue lowering: quick, then a soft settle. */
 const easeSettle = (t: number) => 1 - Math.pow(1 - t, 3) * Math.cos(t * 2.2);
 
@@ -62,21 +63,34 @@ export function RoomArm({ room, img, down, onSettled, fast = false, quick = fals
   const hurry = useRef(quick);
   hurry.current = quick;
   const [playing, setPlaying] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const reduced = usePrefersReducedMotion();
 
   useEffect(() => {
+    const el = canvas.current;
+    if (!el) return;
     let live = true;
+    let started = false;
     let made: Tonearm | null = null;
-    import('@/lib/tonearm')
-      .then(({ createTonearm }) => (live && canvas.current ? createTonearm(canvas.current, room) : null))
-      .then(arm => {
-        if (!arm) return;
-        // Unmounted while the shaders compiled: hand it straight back.
-        if (!live) return arm.dispose();
-        made = arm;
-        setArm(arm);
-      })
-      .catch(() => {});
+    // On narrow screens the crop can exclude the entire deck. Don't load
+    // three.js until the arm enters view. Keep the compiled arm for re-entry.
+    const observer = new IntersectionObserver(([entry]) => {
+      setVisible(entry.isIntersecting);
+      if (!entry.isIntersecting || started) return;
+      started = true;
+      import('@/lib/tonearm')
+        .then(({ createTonearm }) => (live ? createTonearm(el, room) : null))
+        .then(arm => {
+          if (!arm) return;
+          if (!live) return arm.dispose();
+          made = arm;
+          setArm(arm);
+        })
+        .catch(() => {});
+    });
+    observer.observe(el);
     return () => {
+      observer.disconnect();
       live = false;
       made?.dispose();
     };
@@ -90,11 +104,15 @@ export function RoomArm({ room, img, down, onSettled, fast = false, quick = fals
 
   // Move to down / parked.
   useEffect(() => {
-    if (!arm) return;
     setPlaying(false);
+    if (!visible || !arm) {
+      // A hidden deck must never hold up a record change.
+      if (!down) settled.current?.(false);
+      if (arm) pose.current = down ? arm.play : arm.rest;
+      return;
+    }
     const from = pose.current ?? arm.rest;
     const goal = down ? arm.play : arm.rest;
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reduced || (from.yaw === goal.yaw && Math.abs(from.lift - goal.lift) <= WARP_LIFT)) {
       pose.current = goal;
       arm.draw(goal);
@@ -105,7 +123,6 @@ export function RoomArm({ room, img, down, onSettled, fast = false, quick = fals
     // Lift, swing, lower; each from wherever the last move left the arm.
     const k = !down && hurry.current ? QUICK : 1;
     const steps: { ms: number; to: Partial<ArmPose>; ease?: (t: number) => number }[] = [
-      ...(down ? [{ ms: CUE_DELAY_MS, to: {} }] : []),
       { ms: LIFT_MS * k, to: { lift: 1 } },
       { ms: SWING_MS * k, to: { yaw: goal.yaw } },
       { ms: LOWER_MS * k, to: { lift: goal.lift }, ease: easeSettle },
@@ -135,45 +152,48 @@ export function RoomArm({ room, img, down, onSettled, fast = false, quick = fals
         setPlaying(down);
       }
     };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [arm, down]);
+    // The canvas already shows the resting pose during the cue delay.
+    const delay = window.setTimeout(() => {
+      start = performance.now();
+      frame = requestAnimationFrame(tick);
+    }, down ? CUE_DELAY_MS : 0);
+    return () => {
+      window.clearTimeout(delay);
+      cancelAnimationFrame(frame);
+    };
+  }, [arm, down, visible, reduced]);
 
   // Down on a spinning record, the arm rides its slight warp: a faint rise and fall once a turn.
   useEffect(() => {
-    if (!arm || !playing) return;
+    if (!arm || !playing || !visible || reduced) return;
     const turnMs = fast ? TURN_FAST_MS : TURN_MS;
     const start = performance.now();
-    let frame = 0;
-    let lastDraw = 0;
-    const tick = (now: number) => {
-      frame = requestAnimationFrame(tick);
-      if (now - lastDraw < 1000 / WARP_FPS - 2) return;
-      lastDraw = now;
-      const p = { yaw: arm.play.yaw, lift: arm.play.lift + warp(((now - start) / turnMs) % 1) };
+    const timer = window.setInterval(() => {
+      if (document.hidden) return;
+      const lift = arm.play.lift + warp(((performance.now() - start) / turnMs) % 1);
+      if (Math.abs(lift - (pose.current?.lift ?? 0)) < WARP_STEP) return;
+      const p = { yaw: arm.play.yaw, lift };
       pose.current = p;
       arm.draw(p);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [arm, playing, fast]);
+    }, turnMs / 60);
+    return () => window.clearInterval(timer);
+  }, [arm, playing, fast, visible, reduced]);
 
-  const r: ArmRegion | undefined = arm?.region;
+  // Before the model loads, observe its side of the platter. The left
+  // boundary matches the orthographic camera in tonearm.ts.
+  const left = room.record.x - room.record.rx * 0.35;
+  const r: ArmRegion = arm?.region ?? { left, top: 0, width: 100 - left, height: 100 };
   return (
     <canvas
       ref={canvas}
       aria-hidden
       className="release-room-arm"
-      style={
-        r
-          ? {
-              left: img.left + (r.left / 100) * img.width,
-              top: img.top + (r.top / 100) * img.height,
-              width: (r.width / 100) * img.width,
-              height: (r.height / 100) * img.height,
-            }
-          : { display: 'none' }
-      }
+      style={{
+        left: img.left + (r.left / 100) * img.width,
+        top: img.top + (r.top / 100) * img.height,
+        width: (r.width / 100) * img.width,
+        height: (r.height / 100) * img.height,
+      }}
     />
   );
 }

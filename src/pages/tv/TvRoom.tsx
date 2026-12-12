@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { HeaderDepth } from '@/components/layout/HeaderDepth';
 import { useHeaderMotion } from '@/hooks/useHeaderMotion';
-import { getTvRoomUrl } from '@/lib/image-utils';
+import { getRoomTintUrl, getTvRoomUrl } from '@/lib/image-utils';
 import { TV_ROOM_ASPECT, type TvRoom as Room } from '@/lib/tv';
 import { cn } from '@/lib/utils';
 
@@ -96,7 +96,7 @@ export function TvRoom({ room, header, tint, screen, picture, slotRef, zoom = 1,
   const src = getTvRoomUrl(room.id, 'hi-res');
   const srcSet = `${getTvRoomUrl(room.id, 'medium')} 1536w, ${src} 3072w`;
   const imgBox = g ? { left: g.img.left, top: g.img.top, width: g.img.width, height: g.img.height } : undefined;
-  const mask = `url(${src})`;
+  const mask = `url(${getRoomTintUrl('tv-rooms', room.id)})`;
 
   return (
     <div ref={box} {...motion} className={cn('relative overflow-hidden', header && 'tv-header', className)}>

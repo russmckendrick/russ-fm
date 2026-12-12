@@ -28,8 +28,8 @@ export function HeaderDepth({ family, room, bounds }: DepthProps) {
       data-ready={back && middle}
       style={{ ...bounds, WebkitMaskImage: mask, maskImage: mask, '--depth-offset': `${offset}px` } as CSSProperties}
     >
-      <img alt="" src={getHeaderDepthUrl(family, room, 'back')} decoding="async" onLoad={() => setBack(true)} />
-      <img alt="" src={getHeaderDepthUrl(family, room, 'middle')} decoding="async" onLoad={() => setMiddle(true)} />
+      <img alt="" src={getHeaderDepthUrl(family, room, 'back')} decoding="async" fetchPriority="low" onLoad={() => setBack(true)} />
+      <img alt="" src={getHeaderDepthUrl(family, room, 'middle')} decoding="async" fetchPriority="low" onLoad={() => setMiddle(true)} />
     </div>
   );
 }

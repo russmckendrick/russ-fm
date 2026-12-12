@@ -898,8 +898,8 @@ built once per tab by `buildChannels()` in `src/lib/tv.ts` (see
   keeps the photo covering the box (the TV page passes `zoom={1.35}` to move in on
   the set), and marks where the screen is with
   `.tv-screen-slot` (scanlines, channel number, bug and the static burst live there).
-  A masked `mix-blend-mode: color` layer (`.tv-room-tint`) tints the room, never the
-  screen, with the sleeve colour of the video on screen. Each channel has its own room
+  A [masked wash](./utilities.md#getroomtinturl) (`.tv-room-tint`) applies the
+  sleeve colour to the room while keeping the screen clear. Each channel has its own room
   (after fuzzbox's per-genre backgrounds); the room pill cycles through them.
 - **Header motion.** On the TV page the room photo, tint, visible screen
   and site-wide player share the `--tv-room` view timeline and the same

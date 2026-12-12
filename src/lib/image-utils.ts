@@ -53,6 +53,11 @@ export function getReleaseRoomUrl(room: string, size: 'hi-res' | 'medium' = 'hi-
   return `/release-rooms/${room}-${size}.webp`;
 }
 
+/** Alpha-only cut-outs for the sleeve-colour wash over the room. */
+export function getRoomTintUrl(family: 'release-rooms' | 'tv-rooms', room: string): string {
+  return `/${family}/${room}-tint.webp`;
+}
+
 /**
  * A fly-poster wall for the artist hero (src/lib/artistWalls.ts): the photo
  * with the poster cut out, or `shade`, the wall's light and creases for the

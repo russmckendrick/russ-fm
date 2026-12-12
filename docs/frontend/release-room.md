@@ -58,10 +58,11 @@ three.js (`src/lib/tonearm.ts`, loaded lazily on first use):
   planes on the record and the plinth darken the photo under the arm.
 - **One renderer.** Every room's arm is drawn by a single shared WebGL
   renderer, environment map and arm model (`getEngine` in `tonearm.ts`).
-  Building those (a context, the shaders, the textures) blocks the main
-  thread, so it happens once per visit, with the shaders compiled through
-  `compileAsync`; a room only adds its own shadow catchers, arm rest, spindle
-  and camera. Each `RoomArm` canvas is a 2D canvas: a draw renders into a
+  An intersection observer delays loading the renderer until the deck
+  enters the crop and pauses the arm when it goes offscreen. The first room
+  runs `compileAsync` and draws a warm-up frame with a 1024px shadow map.
+  A WebGL fence lets the page keep responding while the GPU finishes setup.
+  Each room adds its own shadow catchers, arm rest, spindle and camera. Each `RoomArm` canvas is a 2D canvas: a draw renders into a
   corner of the shared canvas and copies the frame across. The home hero
   mounts a new room on most switches, and a renderer per room made every
   switch stutter. The renderer is disposed 30 s after the last room lets go.
@@ -69,8 +70,9 @@ three.js (`src/lib/tonearm.ts`, loaded lazily on first use):
   Between the two it lifts on the cue, swings, and lowers with a soft settle
   (`LIFT_MS`, `SWING_MS`, `LOWER_MS`). Once down, it rides a slight warp in
   the record: a faint rise and fall (`WARP_LIFT`, about 1–2 px at the stylus)
-  once a turn, timed to the record's spin (`TURN_MS`, or `TURN_FAST_MS` at 45),
-  redrawn at 30 fps. Otherwise it draws only while it moves. Reduced motion
+  once a turn, timed to the record's spin (`TURN_MS`, or `TURN_FAST_MS` at 45).
+  It samples 60 times a turn and redraws only after the lift changes by
+  at least `WARP_STEP`. The cue delay holds the last frame. Reduced motion
   jumps straight to the pose with no warp; without WebGL there is no arm.
 
 `ReleaseRoom` drives it. The arm cues in once its room shows. Before the
@@ -128,8 +130,8 @@ The album page paces the button for the clouds: the first track lifts after
 an LP, quicker for a long tracklist (about 9s in all, never under 380 ms).
 There is no sleeve sticker in the room.
 
-A masked `mix-blend-mode: color` layer tints the room with the flood, as on
-`/tv`. The page sets `room: true` in `usePageFlood`, and the header is
+A translucent wash tints the room with the flood, as on `/tv`. The
+[room tint mask](./utilities.md#getroomtinturl) protects the sleeve and record. The page sets `room: true` in `usePageFlood`, and the header is
 see-through over the room until it scrolls (`overRoom` in `Navigation.tsx`);
 the room is pulled up under it with `-mt-16 md:-mt-[84px]`.
 
@@ -144,15 +146,15 @@ crossfade in place; a record in another room crossfades the whole room.
 A room only shows once its photo has loaded and decoded, and the previous
 record stays up until then, so switching never fades through black. Before the first room arrives the
 box holds a dim wash of the flood (`--room-wash`, set from `tint`; `.release-room`
-in `player.css`). Only
-the rooms in play are mounted (on show, the active and next records', and
-the one fading out), because a decoded photo is tens of MB.
+in `player.css`). The next room preloads just its photo at low priority.
+Only the room on show, a requested room and the outgoing room mount
+their additional layers, vinyl and tonearm.
 
 ### The band
 
 The credit sits on the room itself, on glass, rather than on a solid band of
-the flood (`.glass-band` in `player.css`): the photo blurs and darkens behind
-it and runs out into the page ground, the text is cream, and the flood only
+the flood (`.glass-band` in `player.css`). The moving photo fades into the
+page ground behind the band, the text is cream, and the flood only
 warms the glass (`--band-tint`). From `lg` the whole band lies over the photo,
 and the room is taller to make space (`96svh`, against `78svh` below); under
 `lg` the stacked credit would hide the stand, so the band only straddles the

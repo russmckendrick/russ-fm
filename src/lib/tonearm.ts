@@ -261,7 +261,8 @@ function getEngine(): Engine {
   scene.add(new THREE.HemisphereLight(0xffe2c0, 0x2a1508, 0.35));
   const key = new THREE.DirectionalLight(0xffd9b0, 1.8);
   key.castShadow = true;
-  key.shadow.mapSize.set(2048, 2048);
+  // Only the arm's soft contact shadow uses this map, not the arm itself.
+  key.shadow.mapSize.set(1024, 1024);
   key.shadow.radius = 5;
   key.shadow.bias = -0.0004;
   const rim = new THREE.DirectionalLight(0xff9a50, 1.3);
@@ -304,6 +305,26 @@ function disposeEngine() {
   e.env.dispose();
   e.renderer.dispose();
   e.renderer.forceContextLoss();
+}
+
+// compileAsync doesn't cover drawing the environment and shadow map. If
+// drawImage reads the very first frame straight away, the main thread can
+// block on all that GPU work. Warm up once and yield between status checks.
+async function warmUp(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) {
+  await renderer.compileAsync(scene, camera);
+  renderer.render(scene, camera);
+  const gl = renderer.getContext();
+  if (!('fenceSync' in gl)) return;
+  const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  if (!fence) return;
+  gl.flush();
+  try {
+    while (gl.clientWaitSync(fence, 0, 0) === gl.TIMEOUT_EXPIRED) {
+      await new Promise(resolve => requestAnimationFrame(resolve));
+    }
+  } finally {
+    gl.deleteSync(fence);
+  }
 }
 
 /**
@@ -449,7 +470,7 @@ export async function createTonearm(canvas: HTMLCanvasElement, room: Pick<Releas
 
   // Every room uses the same materials and lights, so only the first has shaders to wait for.
   try {
-    e.ready ??= renderer.compileAsync(scene, camera).then(() => {});
+    e.ready ??= warmUp(renderer, scene, camera);
     await e.ready;
   } catch (err) {
     release();

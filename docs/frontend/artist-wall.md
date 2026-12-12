@@ -36,9 +36,8 @@ out (transparent) and sits over two layers:
   shadows, the lamp's falloff, wrinkles and glue bubbles come from the
   photo itself.
 
-Over the photo, a `mix-blend-mode: color` layer tints the whole wall,
-poster included, with the flood (16%), so the poster sits in the room's
-light. The page sets `room: true` in `usePageFlood`, so the header is
+A translucent wash tints the moving wall and poster with the flood (7%).
+The static version uses a 16% colour blend. The page sets `room: true` in `usePageFlood`, so the header is
 see-through over the wall. The wall is pulled up under it
 (`-mt-16 md:-mt-[84px]`).
 

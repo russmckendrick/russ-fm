@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { Vinyl } from '@/components/player';
 import { HeaderDepth } from '@/components/layout/HeaderDepth';
 import { RoomArm } from './RoomArm';
-import { getReleaseRoomUrl } from '@/lib/image-utils';
+import { getReleaseRoomUrl, getRoomTintUrl } from '@/lib/image-utils';
 import { RELEASE_ROOM_ASPECT, type ReleaseRoom as Room } from '@/lib/releaseRooms';
 import type { VinylLook } from '@/lib/vinylLook';
 import { cn } from '@/lib/utils';
@@ -195,11 +195,15 @@ export function ReleaseRoom({ records, active, tint, fast = false, ending = fals
         rooms.map(room => {
           const g = layout(room, size.w, size.h, zoom, inset, bottomInset);
           const on = room.id === current?.room.id;
+          // Preload just the next photo. Its layers, record and 3D scene
+          // can wait for selection, but keep the outgoing scene intact.
+          const inUse = on || room.id === target?.room.id || room.id === roomState.leaving;
           const src = getReleaseRoomUrl(room.id, 'hi-res');
           const medium = getReleaseRoomUrl(room.id, 'medium');
+          const mask = `url(${getRoomTintUrl('release-rooms', room.id)})`;
           return (
             <div key={room.id} className={cn('release-room-layer', on && loaded.has(room.id) && 'is-on')} aria-hidden={!on}>
-              {records.map((r, i) => {
+              {inUse && records.map((r, i) => {
                 if (r.room.id !== room.id) return null;
                 const showing = i === records.indexOf(current);
                 const sleeve = <img src={r.cover} alt={showing ? r.alt : ''} className="h-full w-full object-cover" decoding="async" />;
@@ -247,6 +251,7 @@ export function ReleaseRoom({ records, active, tint, fast = false, ending = fals
                 alt=""
                 className="release-room-photo"
                 style={g.img}
+                fetchPriority={on ? 'high' : 'low'}
                 decoding="async"
                 onLoad={e =>
                   // Wait for the decode too: a big photo can be loaded but not yet painted.
@@ -256,12 +261,11 @@ export function ReleaseRoom({ records, active, tint, fast = false, ending = fals
                     .then(() => setLoaded(prev => (prev.has(room.id) ? prev : new Set(prev).add(room.id))))
                 }
               />
-              {motion && <HeaderDepth family="release-rooms" room={room.id} bounds={g.img} />}
-              <div
-                className="release-room-tint"
-                style={{ ...g.img, background: tint, WebkitMaskImage: `url(${medium})`, maskImage: `url(${medium})` }}
-              />
-              {room.arm && (
+              {inUse && motion && <HeaderDepth family="release-rooms" room={room.id} bounds={g.img} />}
+              {inUse && (
+                <div className="release-room-tint" style={{ ...g.img, background: tint, WebkitMaskImage: mask, maskImage: mask }} />
+              )}
+              {inUse && room.arm && (
                 <RoomArm
                   room={room}
                   img={g.img}

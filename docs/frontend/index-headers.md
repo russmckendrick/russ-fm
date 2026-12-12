@@ -49,7 +49,7 @@ stall and the white wall use it. /genres keeps its own record, below the photo i
 The band is glass, not a block of the flood (`.glass-band
 .glass-band-straddle` in `player.css`, as on the
 [release room](./release-room.md#the-band)): it overlaps the photo's bottom
-120px at every width, the photo blurring and running out into the page
+120px at every width, the photo fading into the page
 ground behind it, with cream text and the flood only warming the glass.
 `IndexRoom` takes `bottomInset` (`GLASS_STRADDLE_INSET`) so its row centres
 above the band. The facet pages' taller band and the browse pages'
@@ -140,8 +140,14 @@ the foreground moves down inside the crop by up to 23% of the room height
 (184px maximum), or 14% below 768px. The photo, shade, links and tags stay
 together. The navigation and glass band follow their usual layout. Mouse
 and trackpad pointer events update `--room-look` and `--room-rise` locally.
-A time-based animation loop eases towards the pointer, returns to centre on
-exit and stops when settled. Touch uses scrolling alone.
+The hook reads the latest pointer position once per frame. The animation
+eases towards it, returns to centre on exit and stops when settled. Touch
+uses scrolling alone.
+
+The main photo gets priority over the two decorative depth images.
+Moving rooms use a translucent wash and a gradient behind the title so
+the browser can composite the layers without reapplying a full-width
+colour blend and backdrop blur every frame.
 
 ### Separated photographs
 

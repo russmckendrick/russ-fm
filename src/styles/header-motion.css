@@ -14,6 +14,26 @@
   --room-travel: min(23%, 184px);
 }
 
+/* The moving photo already needs a mask and two independently moving
+   planes. A translucent wash avoids a full-frame colour blend on each pan. */
+[data-room-motion] .release-room-tint,
+[data-room-motion] .artist-wall-tint,
+[data-room-motion] .tv-room-tint {
+  mix-blend-mode: normal;
+  opacity: 0.1;
+}
+[data-room-motion] .artist-wall-tint { opacity: 0.07; }
+
+/* Keep the fade into the page ground without blurring a moving backdrop. */
+[data-room-motion] ~ .glass-band::before {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: linear-gradient(to bottom,
+    transparent,
+    color-mix(in srgb, var(--glass) 78%, transparent) calc(var(--glass-over) * 0.38),
+    var(--ground) var(--glass-over));
+}
+
 @media (max-width: 767px) {
   [data-room-motion] { --room-travel: 14%; }
 }
