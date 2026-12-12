@@ -901,6 +901,13 @@ built once per tab by `buildChannels()` in `src/lib/tv.ts` (see
   A masked `mix-blend-mode: color` layer (`.tv-room-tint`) tints the room, never the
   screen, with the sleeve colour of the video on screen. Each channel has its own room
   (after fuzzbox's per-genre backgrounds); the room pill cycles through them.
+- **Header motion.** On the TV page the room photo, tint, visible screen
+  and site-wide player share the `--tv-room` view timeline and the same
+  pixel offset. The measured slot stays still to avoid counting that offset
+  twice on resize. Where timeline scope is unavailable, the header and
+  player receive the same measured scroll progress. The background and
+  props in all fifteen rooms move behind the set. Reduced motion, fullscreen
+  video, the mini player and the inline album TV keep their usual positions.
 - **The player lives above the routes.** `TvProvider` (`src/components/tv/`, wrapped
   round the app in `App.tsx`) owns the one YouTube player (`useTvPlayer`, the IFrame
   Player API with no controls) and the tuning (channel, position), so leaving the page

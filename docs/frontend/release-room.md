@@ -5,6 +5,12 @@ room with the record's sleeve on a stand and the record playing on a
 turntable, the room tinted with the sleeve's flood, and the credit on a
 glass band over the bottom of the photo. Box sets keep the cover hero (`CoverHero` + `BoxHeroArt`).
 
+The [header motion](./index-headers.md#header-motion) keeps the sleeve,
+vinyl and 3D arm together. In all fifteen rooms, the background and props
+behind the turntable move independently of the foreground. The scrobble canvas
+uses the same transform to keep its origin on the spindle. Box sets move
+the cover and its fan together. The glass band and controls stay in place.
+
 ## How it is drawn
 
 `ReleaseRoom` (`src/components/album/ReleaseRoom.tsx`) takes a list of

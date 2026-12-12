@@ -1,0 +1,54 @@
+/* Preview the site styles directly. Disable individual effects for comparison. */
+[data-preview="Still"] [data-room-motion] :is(.artist-wall-layer, .release-room-layer, .release-room-sky, .box-hero-art),
+[data-preview="Still"] .tv-header[data-room-motion] > :not(.tv-screen-slot),
+[data-preview="Still"] .tv-header[data-room-motion] .tv-screen,
+[data-preview="Still"] #main-content:has(.tv-header[data-room-motion]) ~ .tv-layer[data-mode="page"]:not(:fullscreen) {
+  animation: none;
+  transform: none;
+}
+[data-preview]:not([data-preview="Full"]) .header-depth,
+[data-preview]:not([data-preview="Full"]) .artist-wall-layer::after,
+[data-preview]:not([data-preview="Full"]) [data-room-motion]::before {
+  display: none;
+}
+[data-preview]:not([data-preview="Full"]) [data-room-motion] .box-hero-art,
+[data-preview]:not([data-preview="Full"]) [data-room-motion] > :is(.release-room-layer, .release-room-sky, .artist-wall-layer) {
+  scale: none;
+  translate: none;
+}
+
+.motion-controls {
+  position: fixed;
+  z-index: 90;
+  left: 50%;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 32px;
+  padding: 6px 9px 6px 17px;
+  background: #191715f5;
+  color: var(--cream);
+  border: 1px solid #ffffff38;
+  box-shadow: 0 6px 30px #0006;
+  font: 600 14px var(--font-grot);
+  white-space: nowrap;
+}
+.motion-controls [role="group"] {
+  display: flex;
+  background: #090807;
+  border-radius: 22px;
+  padding: 3px;
+}
+.motion-controls select { background: #191715; cursor: pointer; }
+.motion-controls button { padding: 0 14px; min-height: 36px; border-radius: 20px; }
+.motion-controls button:hover { background: #ffffff1a; }
+.motion-controls button[aria-pressed="true"] { color: #191715; background: var(--cream); }
+.motion-controls > button { padding: 0 10px; }
+@media (max-width: 480px) {
+  .motion-controls { font-size: 13px; gap: 4px; padding: 5px 6px 5px 10px; }
+  .motion-controls select { max-width: 24vw; }
+  .motion-controls > svg { display: none; }
+  .motion-controls button { padding: 0 8px; }
+}

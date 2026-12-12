@@ -1,10 +1,14 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { HeaderDepth } from '@/components/layout/HeaderDepth';
+import { useHeaderMotion } from '@/hooks/useHeaderMotion';
 import { getTvRoomUrl } from '@/lib/image-utils';
 import { TV_ROOM_ASPECT, type TvRoom as Room } from '@/lib/tv';
 import { cn } from '@/lib/utils';
 
 interface TvRoomProps {
   room: Room;
+  /** Only the full-page TV is a header. The inline album player stays put. */
+  header?: boolean;
   /** The room takes this colour (the sleeve of the video on screen). */
   tint: string;
   /**
@@ -73,8 +77,9 @@ function layout(room: Room, w: number, fullH: number, zoom: number, inset: numbe
  * has no background of its own for the same reason. A masked colour layer tints the room (never
  * the screen) with the current sleeve's colour.
  */
-export function TvRoom({ room, tint, screen, picture, slotRef, zoom = 1, topInset = 0, bottomInset = 0, className }: TvRoomProps) {
+export function TvRoom({ room, header, tint, screen, picture, slotRef, zoom = 1, topInset = 0, bottomInset = 0, className }: TvRoomProps) {
   const box = useRef<HTMLDivElement>(null);
+  const motion = useHeaderMotion(box, !!header);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
 
   useLayoutEffect(() => {
@@ -94,7 +99,7 @@ export function TvRoom({ room, tint, screen, picture, slotRef, zoom = 1, topInse
   const mask = `url(${src})`;
 
   return (
-    <div ref={box} className={cn('relative overflow-hidden', className)}>
+    <div ref={box} {...motion} className={cn('relative overflow-hidden', header && 'tv-header', className)}>
       {/* The screen stays mounted before the first measure, so the player inside it can attach. */}
       <div
         ref={slotRef}
@@ -133,6 +138,7 @@ export function TvRoom({ room, tint, screen, picture, slotRef, zoom = 1, topInse
             style={imgBox}
             decoding="async"
           />
+          {motion && <HeaderDepth key={room.id} family="tv-rooms" room={room.id} bounds={g.img} />}
           <div
             className="tv-room-tint"
             style={{ ...imgBox, background: tint, WebkitMaskImage: mask, maskImage: mask }}

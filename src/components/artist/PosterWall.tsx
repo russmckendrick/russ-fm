@@ -1,4 +1,6 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { HeaderDepth } from '@/components/layout/HeaderDepth';
+import { useHeaderMotion } from '@/hooks/useHeaderMotion';
 import { Link } from 'react-router-dom';
 import { FitTitle } from '@/components/player';
 import { getArtistWallUrl } from '@/lib/image-utils';
@@ -59,6 +61,7 @@ function layout(wall: ArtistWall, w: number, fullH: number, zoom: number, inset:
  */
 export function PosterWall({ wall, photo, photoPosition, onPhotoError, name, sleeves, tint, topInset, bottomInset = 0, zoom = 1.06, className }: PosterWallProps) {
   const box = useRef<HTMLDivElement>(null);
+  const motion = useHeaderMotion(box);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   // The wall shows once its photo has decoded and the poster's photo has
   // loaded (or failed), so neither shows without the other.
@@ -84,7 +87,7 @@ export function PosterWall({ wall, photo, photoPosition, onPhotoError, name, sle
   const bleed = 3;
 
   return (
-    <div ref={box} className={cn('artist-wall relative overflow-hidden', className)} style={tint && tint !== 'transparent' ? ({ '--room-wash': tint } as CSSProperties) : undefined}>
+    <div ref={box} {...motion} className={cn('artist-wall relative overflow-hidden', className)} style={tint && tint !== 'transparent' ? ({ '--room-wash': tint } as CSSProperties) : undefined}>
       {g && (
         <div className={cn('artist-wall-layer', loaded === wall.id && printed === photo && 'is-on')}>
           <div
@@ -149,6 +152,7 @@ export function PosterWall({ wall, photo, photoPosition, onPhotoError, name, sle
                 .then(() => setLoaded(wall.id))
             }
           />
+          {motion && <HeaderDepth key={wall.id} family="artist-walls" room={wall.id} bounds={g.img} />}
           <div className="artist-wall-tint" aria-hidden style={{ ...g.img, background: tint }} />
         </div>
       )}

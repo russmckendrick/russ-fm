@@ -1,0 +1,39 @@
+import sharp from 'sharp';
+import { describe, expect, it } from 'vitest';
+import depth from '../../config/header-depth.json';
+import headers from '../../config/index-headers.json';
+import walls from '../../config/artist-walls.json';
+import rooms from '../../config/release-rooms.json';
+import { TV_ROOMS } from '../tv';
+import { getArtistWallUrl, getHeaderDepthUrl, getIndexHeaderUrl, getReleaseRoomUrl, getTvRoomUrl, type HeaderFamily } from '../image-utils';
+
+const sources = {
+  'index-headers': { ids: Object.keys(headers), photo: getIndexHeaderUrl },
+  'release-rooms': { ids: Object.keys(rooms), photo: getReleaseRoomUrl },
+  'artist-walls': { ids: Object.keys(walls), photo: getArtistWallUrl },
+  'tv-rooms': { ids: TV_ROOMS.map(room => room.id), photo: getTvRoomUrl },
+};
+
+describe('separated header artwork', () => {
+  for (const family of Object.keys(sources) as HeaderFamily[]) {
+    it(`includes every photo in ${family}`, () => {
+      expect([...depth[family]].sort()).toEqual([...sources[family].ids].sort());
+    });
+    for (const id of depth[family]) {
+      it(`keeps all original openings clear in ${family}/${id}`, async () => {
+        const layer = (name: 'back' | 'middle' | 'mask') => sharp('public' + getHeaderDepthUrl(family, id, name));
+        const photo = sharp('public' + sources[family].photo(id, 'medium'));
+        const { width, height } = await photo.metadata();
+        const [back, middle, mask] = await Promise.all([layer('back').metadata(), layer('middle').metadata(), layer('mask').metadata()]);
+        for (const image of [back, middle, mask]) {
+          expect(image.width / image.height).toBeCloseTo(width / height, 2);
+        }
+        expect(middle.hasAlpha).toBe(true);
+        const holes = await photo.resize(mask.width, mask.height).extractChannel('alpha').raw().toBuffer();
+        const coverage = await layer('mask').extractChannel('alpha').raw().toBuffer();
+        expect(coverage.includes(255)).toBe(true);
+        expect(holes.some((alpha, i) => alpha < 128 && coverage[i] > 0)).toBe(false);
+      });
+    }
+  }
+});

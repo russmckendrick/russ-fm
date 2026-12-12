@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useHeaderMotion } from '@/hooks/useHeaderMotion';
 import { Link } from 'react-router-dom';
 import { Vinyl } from '@/components/player';
+import { HeaderDepth } from '@/components/layout/HeaderDepth';
 import { RoomArm } from './RoomArm';
 import { getReleaseRoomUrl } from '@/lib/image-utils';
 import { RELEASE_ROOM_ASPECT, type ReleaseRoom as Room } from '@/lib/releaseRooms';
@@ -128,6 +130,7 @@ function layout(room: Room, w: number, fullH: number, zoom: number, inset: numbe
  */
 export function ReleaseRoom({ records, active, tint, fast = false, ending = false, onShown, overlay, topInset, bottomInset = 0, zoom = 1.5, className }: ReleaseRoomProps) {
   const box = useRef<HTMLDivElement>(null);
+  const motion = useHeaderMotion(box);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   // A room shows once its photo has loaded, so the record never shows without the room round it.
   const [loaded, setLoaded] = useState<ReadonlySet<string>>(new Set());
@@ -187,7 +190,7 @@ export function ReleaseRoom({ records, active, tint, fast = false, ending = fals
   const activeImg = size && current && loaded.has(current.room.id) ? layout(current.room, size.w, size.h, zoom, inset, bottomInset).img : null;
 
   return (
-    <div ref={box} className={cn('release-room relative overflow-hidden', className)} style={tint && tint !== 'transparent' ? ({ '--room-wash': tint } as CSSProperties) : undefined}>
+    <div ref={box} {...motion} className={cn('release-room relative overflow-hidden', className)} style={tint && tint !== 'transparent' ? ({ '--room-wash': tint } as CSSProperties) : undefined}>
       {size &&
         rooms.map(room => {
           const g = layout(room, size.w, size.h, zoom, inset, bottomInset);
@@ -253,6 +256,7 @@ export function ReleaseRoom({ records, active, tint, fast = false, ending = fals
                     .then(() => setLoaded(prev => (prev.has(room.id) ? prev : new Set(prev).add(room.id))))
                 }
               />
+              {motion && <HeaderDepth family="release-rooms" room={room.id} bounds={g.img} />}
               <div
                 className="release-room-tint"
                 style={{ ...g.img, background: tint, WebkitMaskImage: `url(${medium})`, maskImage: `url(${medium})` }}

@@ -128,3 +128,65 @@ The number of slots comes from the photo. A new photo with more or fewer
 slots needs no code change.
 
 The mockups these came from are `mockups/index-headers/` and `mockups/stats/`.
+
+## Header motion
+
+The live headers use `useHeaderMotion` and `src/styles/header-motion.css`.
+The stationary room defines a CSS view timeline. Where named timelines or
+the exit range are unavailable, the hook measures the fraction of the room
+above the viewport on scroll and resize. Both paths use the same distances.
+As the header leaves the viewport,
+the foreground moves down inside the crop by up to 23% of the room height
+(184px maximum), or 14% below 768px. The photo, shade, links and tags stay
+together. The navigation and glass band follow their usual layout. Mouse
+and trackpad pointer events update `--room-look` and `--room-rise` locally.
+A time-based animation loop eases towards the pointer, returns to centre on
+exit and stops when settled. Touch uses scrolling alone.
+
+### Separated photographs
+
+`src/config/header-depth.json` lists the photos with real separated layers.
+It covers all ten index photos, fifteen listening rooms, fifteen artist
+walls and fifteen TV sets. Browse and the facet lists share the record fair.
+Plain filtered and paginated title bands move a reflection over the colour
+and keep the text fixed.
+
+`HeaderDepth` positions the new background and middle distance over the
+original keyed photo. A fixed mask leaves the foreground and every live
+opening clear. The new planes settle into place when loaded. They move at
+different speeds on both axes, with up to 2.9% horizontal travel for the
+back and 1.8% for the middle. The original photo remains visible if either
+image or the mask fails. Reduced motion skips the extra requests and
+movement. The tests compare the manifest with all four scene lists and
+check that every mask leaves the original openings clear.
+
+To compare scenes, run `pnpm run dev` and open the
+[header preview](http://localhost:5173/mockups/index-headers/motion.html)
+or the [home preview](http://localhost:5173/mockups/index-headers/motion.html?home).
+The comparison bar only appears in the mockup.
+
+### Processing a decomposition
+
+1. Start with the matching green-key photo from `assets/`. Use Nano Banana 3
+   Layer Decomposition on FAL with its original aspect ratio. Ask for a clean
+   background, a transparent middle distance and a foreground containing
+   every green placeholder. Keep the camera and all object positions fixed.
+2. Inspect all three PNGs. Put the full-canvas results in a local staging
+   directory under `<family>/<id>/` as `0.png`, `1.png` and `2.png`.
+   The order varies. The script identifies the opaque background and the
+   foreground containing the green keys.
+3. Run the converter from the repository root.
+
+```bash
+node scripts/process-header-depth.mjs /path/to/staging index-headers/browse release-rooms/bedroom
+```
+
+4. Inspect the results at both ends of the pointer range. Register the id in
+   `src/config/header-depth.json` and keep the three generated WebPs in
+   `public/header-depth/<family>/<id>/`. Run `pnpm test` to check the mask
+   against the original openings.
+
+The converter writes two 1920px-wide WebPs and a lossless 1536px-wide
+inverse foreground mask. It also excludes the keyed openings using the
+existing medium photo. Rerun this step after replacing a source photo.
+The site needs no FAL connection at runtime.

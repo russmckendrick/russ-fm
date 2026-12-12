@@ -1,0 +1,96 @@
+import { useLayoutEffect, type RefObject } from 'react';
+import { usePrefersReducedMotion } from './useMediaQuery';
+
+// Follow the actual mouse (including a trackpad on a touch device). Retarget
+// one frame loop instead of restarting a CSS transition on every pointer event.
+function followMouse(room: HTMLElement) {
+  let x = 0, y = 0, targetX = 0, targetY = 0;
+  let frame = 0, last = 0;
+  function draw(now: number) {
+    const blend = 1 - Math.exp(-Math.max(0, now - last) / 75);
+    last = now;
+    const settled = Math.max(Math.abs(targetX - x), Math.abs(targetY - y)) < 0.002;
+    x = settled ? targetX : x + (targetX - x) * blend;
+    y = settled ? targetY : y + (targetY - y) * blend;
+    room.style.setProperty('--room-look', String(x));
+    room.style.setProperty('--room-rise', String(y));
+    frame = settled ? 0 : requestAnimationFrame(draw);
+  }
+  function aim(left: number, top: number) {
+    targetX = left;
+    targetY = top;
+    if (!frame) {
+      last = performance.now();
+      frame = requestAnimationFrame(draw);
+    }
+  }
+  function move(event: PointerEvent) {
+    if (event.pointerType !== 'mouse') return;
+    const rect = room.getBoundingClientRect();
+    if (rect.width && rect.height) {
+      aim(2 * (event.clientX - rect.left) / rect.width - 1, 2 * (event.clientY - rect.top) / rect.height - 1);
+    }
+  }
+  const centre = () => aim(0, 0);
+  room.addEventListener('pointermove', move);
+  room.addEventListener('pointerleave', centre);
+  room.addEventListener('pointercancel', centre);
+  return () => {
+    cancelAnimationFrame(frame);
+    room.removeEventListener('pointermove', move);
+    room.removeEventListener('pointerleave', centre);
+    room.removeEventListener('pointercancel', centre);
+    room.style.removeProperty('--room-look');
+    room.style.removeProperty('--room-rise');
+  };
+}
+
+// Match exit-crossing 0% to 100% on engines without named view timelines.
+// The TV picture is outside the header, so it needs the same progress.
+function followScroll(room: HTMLElement) {
+  const player = room.classList.contains('tv-header') ? document.querySelector<HTMLElement>('.tv-layer') : null;
+  let frame = 0;
+  let previous = -1;
+  function measure() {
+    frame = 0;
+    const { top, height } = room.getBoundingClientRect();
+    const progress = height ? Math.min(1, Math.max(0, -top / height)) : 0;
+    if (progress === previous) return;
+    previous = progress;
+    room.style.setProperty('--room-exit', String(progress));
+    player?.style.setProperty('--room-exit', String(progress));
+  }
+  function schedule() {
+    if (!frame) frame = requestAnimationFrame(measure);
+  }
+  measure();
+  const observer = new ResizeObserver(schedule);
+  observer.observe(room);
+  window.addEventListener('scroll', schedule, { passive: true });
+  window.addEventListener('resize', schedule);
+  return () => {
+    cancelAnimationFrame(frame);
+    observer.disconnect();
+    window.removeEventListener('scroll', schedule);
+    window.removeEventListener('resize', schedule);
+    room.style.removeProperty('--room-exit');
+    player?.style.removeProperty('--room-exit');
+  };
+}
+
+export function useHeaderMotion(box: RefObject<HTMLElement | null>, enabled = true) {
+  const reduced = usePrefersReducedMotion();
+  const active = enabled && !reduced;
+  useLayoutEffect(() => {
+    const room = box.current;
+    if (!active || !room) return;
+    const stopMouse = followMouse(room);
+    const native = getComputedStyle(room).getPropertyValue('view-timeline-name');
+    const stopScroll = native && native !== 'none' ? undefined : followScroll(room);
+    return () => {
+      stopMouse();
+      stopScroll?.();
+    };
+  }, [active, box]);
+  return active ? { 'data-room-motion': '' } : undefined;
+}

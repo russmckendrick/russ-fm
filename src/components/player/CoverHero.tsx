@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
+import { useHeaderMotion } from '@/hooks/useHeaderMotion';
 import { cn } from '@/lib/utils';
 import type { Flood } from '@/lib/sleeveColour';
 
@@ -29,9 +30,13 @@ export const AFTER_HERO = 'pt-24 lg:pt-36';
  * the cover still hangs out of the bottom.
  */
 export function CoverHero({ flood, art, artClassName, splitAt = 'lg', children, className }: CoverHeroProps) {
+  const box = useRef<HTMLElement>(null);
+  const motion = useHeaderMotion(box);
   const fromMd = splitAt === 'md';
   return (
     <section
+      ref={box}
+      {...motion}
       className={cn('flood-surface relative z-[2] overflow-x-clip', className)}
       style={{ background: flood.flood, color: flood.ink }}
     >
@@ -43,7 +48,7 @@ export function CoverHero({ flood, art, artClassName, splitAt = 'lg', children, 
       >
         <div
           className={cn(
-            'order-2 -mb-12 w-[84%] max-w-[560px] shrink-0 self-start lg:order-1 lg:self-end lg:-mb-16 lg:w-[clamp(420px,46vw,780px)] lg:max-w-none',
+            'box-hero-art order-2 -mb-12 w-[84%] max-w-[560px] shrink-0 self-start lg:order-1 lg:self-end lg:-mb-16 lg:w-[clamp(420px,46vw,780px)] lg:max-w-none',
             // The record pokes out 15% of the cover's width, into the gap before the text.
             fromMd && 'md:order-1 md:self-end md:w-[40vw] md:max-w-none',
             artClassName,

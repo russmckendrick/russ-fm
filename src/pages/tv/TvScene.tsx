@@ -126,6 +126,7 @@ export function TvScene({ channels, channel, videoId, videoCount }: TvSceneProps
           see-through here, so the photo fills the top of the page. */}
       <div className="relative -mt-16 md:-mt-[84px]">
         <TvRoom
+          header
           room={room}
           tint={f.flood}
           slotRef={slotRef}

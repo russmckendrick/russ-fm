@@ -161,6 +161,12 @@ the slots cut out) and each one's full-frame `shade`, in
 (`indexRoom`, `indexRoomSlots`, `indexRoomSlotAspect` in
 `src/lib/indexHeaders.ts`). See [index headers](./index-headers.md).
 
+### getHeaderDepthUrl
+
+`getHeaderDepthUrl('release-rooms', 'bedroom', 'middle')` returns the middle
+plane of a [separated photo](./index-headers.md#separated-photographs).
+The other two files are `back` and `mask` in `public/header-depth/`.
+
 ### getArtistImageFromData
 
 Extract slug from artist data and get image.

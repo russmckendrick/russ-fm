@@ -71,6 +71,12 @@ export function getIndexHeaderUrl(room: string, size: 'hi-res' | 'medium' | 'sha
   return `/index-headers/${room}-${size}.webp`;
 }
 
+export type HeaderFamily = 'release-rooms' | 'index-headers' | 'tv-rooms' | 'artist-walls';
+
+export function getHeaderDepthUrl(family: HeaderFamily, room: string, layer: 'back' | 'middle' | 'mask'): string {
+  return `/header-depth/${family}/${room}/${layer}.webp`;
+}
+
 /**
  * Get album OG image URL (for social media sharing)
  * Always returns absolute URL for OG/Twitter meta tags

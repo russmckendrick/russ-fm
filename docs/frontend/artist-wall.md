@@ -7,6 +7,11 @@ light, and the wall is tinted with the page's flood. Over its bottom edge is a s
 glass band with facts and links only. It follows the album page's
 [release room](./release-room.md).
 
+The [header motion](./index-headers.md#header-motion) keeps the printed
+poster and its sleeve links together. The wall and the surrounding paper,
+lights or street furniture move at different speeds behind the poster.
+The facts on the glass keep their usual position.
+
 ## How it is drawn
 
 `PosterWall` (`src/components/artist/PosterWall.tsx`) takes a wall, the

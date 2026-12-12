@@ -1,0 +1,73 @@
+// Convert a visually checked Nano Banana 3 decomposition to the three static
+// files used by HeaderDepth. Input: <folder>/<family>/<id>/{0,1,2}.png.
+// The returned PNG order varies. The key and the alpha channel identify the
+// foreground and the inpainted background independently of their filenames.
+import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import sharp from 'sharp';
+
+const [folder, ...rooms] = process.argv.slice(2);
+if (!folder || !rooms.length) throw new Error('Usage: node scripts/process-header-depth.mjs <folder> <family>/<id> ...');
+
+async function inspect(file, aspect) {
+  const { width, height } = await sharp(file).metadata();
+  if (Math.abs(width / height - aspect) > 0.01) throw new Error(`Wrong aspect ratio in ${file}`);
+  const pixels = await sharp(file).resize(480).ensureAlpha().raw().toBuffer();
+  let solid = 0, green = 0;
+  for (let i = 0; i < pixels.length; i += 4) {
+    if (pixels[i + 3] < 128) continue;
+    solid++;
+    if (pixels[i + 1] - Math.max(pixels[i], pixels[i + 2]) > 65) green++;
+  }
+  return { file, solid: 4 * solid / pixels.length, green };
+}
+
+for (const room of rooms) {
+  const base = `public/${room}-medium.webp`;
+  const { width, height } = await sharp(base).metadata();
+  const layers = await Promise.all([0, 1, 2].map(n => inspect(join(folder, room, n + '.png'), width / height)));
+  const [back, middle, front] = layers.sort((a, b) => b.solid - a.solid);
+  if (middle.green > front.green) [layers[1], layers[2]] = [front, middle];
+  const [, objects, near] = layers;
+  if (back.solid < 0.995 || near.green < 100 || objects.green > 50 || back.green > 50 || objects.solid < 0.001) {
+    throw new Error(`Check the layers for ${room}: ${JSON.stringify(layers)}`);
+  }
+
+  // Reveal the two distant layers through an inverse foreground matte. Keep
+  // the original keyed photo underneath, including every interactive opening.
+  const w = 1536, h = Math.round(w * height / width);
+  const alpha = file => sharp(file).resize(w, h, { fit: 'fill' }).ensureAlpha().extractChannel('alpha').raw().toBuffer();
+  const [foreground, original] = await Promise.all([alpha(near.file), alpha(base)]);
+  const matte = Buffer.alloc(w * h * 4, 255);
+  let missing = 0, holes = 0;
+  for (let i = 0; i < foreground.length; i++) {
+    if (original[i] < 128) {
+      holes++;
+      if (foreground[i] < 128) missing++;
+    }
+    matte[i * 4 + 3] = original[i] === 255 ? 255 - foreground[i] : 0;
+  }
+  if (!holes || missing / holes > 0.04) throw new Error(`Foreground misaligned for ${room} (${missing}/${holes})`);
+
+  const dest = join('public/header-depth', room);
+  await mkdir(dest, { recursive: true });
+  const convert = (file, name, quality) => {
+    const image = sharp(file).resize(1920);
+    if (room === 'index-headers/coloured' && name === 'middle') {
+      // The six pegs above the discs were also included in the middle
+      // plane. Keep only the originals attached to the records.
+      image.composite([{
+        input: { create: { width: 1920, height: 70, channels: 4, background: '#fff' } },
+        top: 470, left: 0, blend: 'dest-out',
+      }]);
+    }
+    return image.webp({ quality }).toFile(join(dest, name + '.webp'));
+  };
+  const output = await Promise.all([
+    convert(back.file, 'back', 80),
+    convert(objects.file, 'middle', 82),
+    sharp(matte, { raw: { width: w, height: h, channels: 4 } }).webp({ lossless: true }).toFile(join(dest, 'mask.webp')),
+  ]);
+  console.log(room, 'back/middle/front', layers.map(l => l.file.split('/').pop()).join(' '), 'uncovered', missing, '/', holes,
+    Math.round(output.reduce((sum, f) => sum + f.size, 0) / 1024), 'KiB');
+}

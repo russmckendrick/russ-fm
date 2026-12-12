@@ -1,4 +1,5 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { useRef, type CSSProperties, type ReactNode } from 'react';
+import { useHeaderMotion } from '@/hooks/useHeaderMotion';
 import { cn } from '@/lib/utils';
 import type { RecordsFlood } from './useRecordsFlood';
 
@@ -24,6 +25,8 @@ interface FloodBandProps {
  * dark ground read on the colour without changes.
  */
 export function FloodBand({ flood, children, className, innerClassName, glass }: FloodBandProps) {
+  const box = useRef<HTMLDivElement>(null);
+  const motion = useHeaderMotion(box, !glass);
   if (glass) {
     return (
       <div className={cn('glass-band glass-band-straddle', className)} style={{ '--band-tint': flood?.top ?? 'transparent' } as CSSProperties}>
@@ -42,7 +45,7 @@ export function FloodBand({ flood, children, className, innerClassName, glass }:
       } as CSSProperties)
     : undefined;
   return (
-    <div className={cn('flood-surface', className)} style={style}>
+    <div ref={box} {...motion} className={cn('flood-surface band-light', className)} style={style}>
       <div className={cn('mx-auto w-full max-w-[1640px] px-5 pb-10 pt-8 md:px-10 md:pb-14 md:pt-12 lg:px-14', innerClassName)}>
         {children}
       </div>

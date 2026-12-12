@@ -1,7 +1,9 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useHeaderMotion } from '@/hooks/useHeaderMotion';
 import { getIndexHeaderUrl } from '@/lib/image-utils';
 import { indexRoom, type IndexRoomId } from '@/lib/indexHeaders';
 import { cn } from '@/lib/utils';
+import { HeaderDepth } from '@/components/layout/HeaderDepth';
 
 interface IndexRoomProps {
   room: IndexRoomId;
@@ -32,6 +34,7 @@ interface IndexRoomProps {
  */
 export function IndexRoom({ room, renderSlot, slotClassName, renderOver, tint, topInset, bottomInset = 0, onLoaded, className }: IndexRoomProps) {
   const box = useRef<HTMLDivElement>(null);
+  const motion = useHeaderMotion(box);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   // The photo shows once it has decoded, so the slots never show without it.
   const [loaded, setLoaded] = useState(false);
@@ -78,7 +81,7 @@ export function IndexRoom({ room, renderSlot, slotClassName, renderOver, tint, t
   }
 
   return (
-    <div ref={box} className={cn('artist-wall relative overflow-hidden', className)} style={tint && tint !== 'transparent' ? ({ '--room-wash': tint } as CSSProperties) : undefined}>
+    <div ref={box} {...motion} className={cn('artist-wall relative overflow-hidden', className)} style={tint && tint !== 'transparent' ? ({ '--room-wash': tint } as CSSProperties) : undefined}>
       {g && (
         <div className={cn('artist-wall-layer', loaded && 'is-on')}>
           {g.slots.map((style, i) => {
@@ -109,6 +112,7 @@ export function IndexRoom({ room, renderSlot, slotClassName, renderOver, tint, t
                 })
             }
           />
+          {motion && <HeaderDepth key={room} family="index-headers" room={room} bounds={g.img} />}
           <div className="artist-wall-tint" aria-hidden style={{ ...g.img, background: tint }} />
           {renderOver &&
             g.slots.map((style, i) => {
