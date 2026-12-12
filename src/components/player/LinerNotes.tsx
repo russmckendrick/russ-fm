@@ -1,33 +1,16 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
-/**
- * Body copy as liner notes (the album's About text, the artist's biography): the
- * first paragraph set large as a lede across the full column, the rest under it in
- * as many columns as it can fill (one for a few lines, then two). `wide` is for a
- * column that spans the page (the artist page): a bigger lede, and a third column
- * from xl when the copy is long.
- */
-export function LinerNotes({ text, wide = false }: { text: string; wide?: boolean }) {
+/** The album description starts with a full-width paragraph. Longer notes split below it. */
+export function LinerNotes({ text }: { text: string }) {
   const [lede, ...rest] = text.split('\n').map(p => p.trim()).filter(Boolean);
   if (!lede) return null;
-  // Columns only when there is enough copy to fill them: a few lines split three
-  // ways reads as scraps, and one narrow column reads as a column with its
-  // neighbours missing, so short copy spans the full width under the lede.
   const length = rest.reduce((n, p) => n + p.length, 0);
-  const columns = length < 700 ? 1 : wide && length >= 1300 ? 3 : 2;
   return (
     <div className="flex flex-col gap-7">
-      <p className={cn('liner-lead m-0 text-[20px] font-medium leading-[1.45] text-[color:var(--cream)] md:text-[24px]', wide && 'xl:text-[28px] xl:leading-[1.4]')}>{lede}</p>
+      <p className="liner-lead m-0 font-medium leading-[1.45]">{lede}</p>
       {rest.length > 0 && (
-        <div
-          className={cn(
-            'gap-12 leading-[1.7] text-[color:var(--ink-2)]',
-            // Too little for columns: it spans the column like the lede, a size up so the long lines stay readable.
-            columns === 1 ? cn('text-[17px] md:text-[19px]', wide && 'xl:text-[21px] xl:leading-[1.6]') : 'text-[16px] md:text-[17px] lg:columns-2',
-            columns === 3 && 'xl:columns-3',
-          )}
-        >
+        <div className={cn('gap-12 leading-[1.7]', length >= 700 && 'lg:columns-2')}>
           {rest.map((p, i) => (
             <p key={i} className="m-0 mb-4 last:mb-0">{p}</p>
           ))}

@@ -3,6 +3,8 @@ import { useParams, Link } from 'react-router-dom';
 import { ArrowUpRight, Tv, Waypoints } from 'lucide-react';
 import { ArtistCard } from '@/components/ArtistCard';
 import { PillLink, SectionHeading, bandFromFlood, newestFlood, usePageFlood } from '@/components/player';
+import { ArtistBiography } from '@/components/artist/ArtistBiography';
+import { cleanBiography } from '@/lib/biography';
 import { ArtistShelf } from '@/components/artist/ArtistShelf';
 import { serviceIconFor } from '@/components/player/service-icon';
 import { PosterWall } from '@/components/artist/PosterWall';
@@ -269,6 +271,11 @@ export function ArtistDetailPage() {
   const fanartSrc = fanart ? getArtistFanartFromData(artistUri, fanart.file) : null;
   const onFanart = !!fanartSrc && fanartSrc !== failedFanart;
   const posterSrc = onFanart && fanartSrc ? fanartSrc : getArtistPhotoFromData(artistUri, imageInfo?.source);
+  // A square crop can lose band members at the edges of a landscape photo.
+  const biographyPhoto = imageInfo === undefined ? undefined
+    : imageInfo && imageInfo.width > imageInfo.height
+      ? getArtistPhotoFromData(artistUri, imageInfo.source)
+      : getArtistImageFromData(artistUri, 'medium');
   const posterPhoto: HeroPhoto | null = onFanart && fanart
     ? fanart
     : imageInfo
@@ -405,7 +412,10 @@ export function ArtistDetailPage() {
             <VariousShelves albums={byAdded} compilations={compilations} colourMap={colourMap} />
           </>
         ) : (
-          <ArtistShelf albums={byAdded} bio={bio} />
+          <>
+            <ArtistShelf albums={byAdded} />
+            {bio && <ArtistBiography key={artistUri} photo={biographyPhoto} name={artistName} text={bio} />}
+          </>
         )}
 
         {various ? (
@@ -442,16 +452,6 @@ function pickBiography(data?: ArtistData | null): string | null {
   if (!full) return short;
   if (!short) return full;
   return full.length > short.length ? full : short;
-}
-
-function cleanBiography(raw?: string): string | null {
-  if (!raw) return null;
-  let bio = raw.replace(/<[^>]*>/g, '').replaceAll('Â£', '£').trim();
-  const readMore = bio.indexOf('Read more on Last.fm');
-  if (readMore !== -1) bio = bio.substring(0, readMore).trim();
-  const wiki = bio.indexOf('Full Wikipedia article:');
-  if (wiki !== -1) bio = bio.substring(0, wiki).trim();
-  return bio || null;
 }
 
 /**

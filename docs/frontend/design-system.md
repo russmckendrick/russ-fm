@@ -74,9 +74,9 @@ Data: use `loadCollection()` / `useCollection()` from `src/lib/collection.ts` (c
 ## Page patterns
 
 - **Home** uses the rotating listening room above a paginated shelf of additions with date stickers. Most collected artists, genre bins, facts, random picks and browse by colour follow.
-- **Album** uses a listening room above a compact tracklist with amber side letters and positions. A cream paper insert holds the liner notes. The release details sit above the centre label in the sidebar, which moves below the main column under 1280px.
+- **Album** uses a listening room above a compact tracklist with amber side letters and positions. The liner notes share the page background and the amber heading colour. The release details sit above the centre label in the sidebar, which moves below the main column under 1280px.
 - **Box set**: the box cover (thick edge) as the hero with its discs fanned out behind; an "In this box" selector whose panel takes the selected album's colour, tracklist and scrobble. Discs come from the box's own tracklist section headers (`buildBoxDiscs` in `src/lib/boxDiscs.ts`); ones without a linked album are shown as generic sleeves using the box cover.
-- **Artist** uses the poster wall above a shelf of records, grouped by title and original year when multiple copies match. The biography expands in place.
+- **Artist** uses the poster wall above a shelf of records, grouped by title and original year when multiple copies match. The full biography sits beside the artist photo on desktop and below it on mobile.
 - **Albums** uses the same wooden rails between the run dividers. Colour sort keeps the edge-to-edge wall.
 - **Browse** uses five record bins with direct links under their dividers. See [Pages](./pages.md) for the selection rules.
 - **Shuffle** (`/shuffle`): eight sleeves on the brass rail behind a shop counter (`IndexRoom`, the `shuffle` photo), one spotlight each. Shuffle chases the light along the rail, switching each spotlight on in turn (the unlit lamps and sleeves in shadow, each turning to a new record as it passes), slowing to a stop on the pick; a price-gun tag in the pick's flood sticks under it and the band below (pressing line, artist, condensed title, genres, pills) fades to its flood.

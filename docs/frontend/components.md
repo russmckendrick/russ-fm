@@ -141,7 +141,7 @@ sleeve stays still while the contents rise on hover or focus.
 Each item is a group of one or more releases. The first sleeve links to its
 release. A second sleeve and a disclosure appear for multiple copies.
 `RecordCopies` is also used above the album tracklist with the current copy
-marked. The shared rail, divider and paper styles live in
+marked. The shared rail, divider and sleeve notes styles live in
 `src/styles/shelves.css`.
 
 ### PillLink and pills

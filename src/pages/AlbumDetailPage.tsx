@@ -34,6 +34,8 @@ import { ReleaseRoom } from '@/components/album/ReleaseRoom';
 import { ScrobbleSky } from '@/components/album/ScrobbleSky';
 import { ReleaseLabel } from '@/components/album/ReleaseLabel';
 import { ExpandableBody, LinerNotes } from '@/components/player/LinerNotes';
+import { BiographyText } from '@/components/artist/ArtistBiography';
+import { cleanBiography } from '@/lib/biography';
 import { ArtistBand } from '@/components/album/ArtistBand';
 import { releaseRoomFor } from '@/lib/releaseRooms';
 import { discLooks, entryDiscColours, lookAt, pressingDiscs, pressingTitle, vinylLook, type VinylLook } from '@/lib/vinylLook';
@@ -830,6 +832,7 @@ export function AlbumDetailPage() {
     .sort((a, b) => (originalYear(b) ?? 0) - (originalYear(a) ?? 0))
     .slice(0, 12);
   const accent = flood.glow;
+  const trackAccent = '#f8be81';
   const title = album.release_name.trim();
   const longest = Math.max(...title.split(/\s+/).map(w => w.length), 6);
   const sides = tracks.length ? groupTracksBySide(tracks) : null;
@@ -1221,7 +1224,7 @@ export function AlbumDetailPage() {
                 </div>
                 <Tracklist
                   grouping={sides}
-                  accent="#f8be81"
+                  accent={trackAccent}
                   discColour={flood.flood}
                   looks={looks}
                   spotifyIndex={spotifyTrackIndex}
@@ -1233,8 +1236,8 @@ export function AlbumDetailPage() {
 
             {description && (
               <section className="sleeve-notes">
-                <h2 className="t-kicker mb-6">{isBox ? 'About this box set' : 'About this record'}</h2>
-                <ExpandableBody fade="var(--notes-paper)" collapsedMaxHeight={460} spare={280}>
+                <h2 className="t-kicker mb-5" style={{ color: trackAccent }}>{isBox ? 'About this box set' : 'About this record'}</h2>
+                <ExpandableBody fade={flood.ground} collapsedMaxHeight={460} spare={280}>
                   <LinerNotes text={description} />
                 </ExpandableBody>
               </section>
@@ -1251,11 +1254,8 @@ export function AlbumDetailPage() {
 
             {artistsWithBio.map(artist => {
               const artistUri = album.artists?.find(a => a.name === artist.name)?.uri_artist || album.uri_artist;
-              let bio = (artist.biography ?? '').replace(/<[^>]*>/g, '').trim();
-              const readMore = bio.indexOf('Read more on Last.fm');
-              if (readMore !== -1) bio = bio.substring(0, readMore).trim();
-              const wiki = bio.indexOf('Full Wikipedia article:');
-              if (wiki !== -1) bio = bio.substring(0, wiki).trim();
+              const bio = cleanBiography(artist.biography);
+              if (!bio) return null;
               const count = collection.filter(a => a.uri_artist === artistUri || a.artists?.some(x => x.uri_artist === artistUri)).length;
               return (
                 <ArtistBand
@@ -1265,15 +1265,7 @@ export function AlbumDetailPage() {
                   count={count}
                   flood={flood.flood}
                   accent={accent}
-                  bio={
-                    <ExpandableBody fade={flood.ground}>
-                      <div className="flex flex-col gap-4 text-[16px] leading-[1.65] text-[color:var(--ink-2)] md:text-[17px]">
-                        {bio.split('\n').filter(p => p.trim()).map((p, i) => (
-                          <p key={i} className="m-0">{p.trim()}</p>
-                        ))}
-                      </div>
-                    </ExpandableBody>
-                  }
+                  bio={<BiographyText text={bio} />}
                 />
               );
             })}

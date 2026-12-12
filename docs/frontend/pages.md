@@ -16,7 +16,7 @@ This document covers the route-level page components in russ.fm.
 | `/` | `ReleaseRoom` rotating through the latest additions → Latest additions shelf → Most collected (taped prints) → Genres (bin dividers) → By the numbers (random /stats facts pinned under sleeves) → Random picks → Browse by colour strip. |
 | `/albums/:page` | `Albums` title with the count in dim type (with `sort=colour`, a compact title and colour-family paint chips that jump through the wall) → sort pills (incl. Colour) → format chips → search + Genre / Year pill selects → `RecordTile` grid (each month or letter `RunDivider` opens a new row), or the colour wall when `sort=colour` → pill pager. |
 | `/album/:slug` | `ReleaseRoom` (the record's listening room) with the credit on a glass band over it → Other copies when available → Tracklist by side → Sleeve notes → Listen → Videos → artist bios → details sidebar → More by the artist → Similar albums. Box sets swap in the box hero and an "In this box" section. |
-| `/artist/:slug` | Poster wall and facts → On the shelf with grouped copies → Expandable biography → Also appears on → Similar artists. |
+| `/artist/:slug` | Poster wall and facts → On the shelf with grouped copies → Full biography → Also appears on → Similar artists. |
 | `/artists/:page` | `Artists` title with count → search + sort pills → A–Z strip → `ArtistCard` print grid with letter (A–Z) or month (Latest added) dividers, or a ranked list (Most records) → pill pager. |
 | `/search?q=…` | `Search` title with count → search field → All / Albums / Artists pills → `SearchResults` grid. |
 | `/genres` | Flood band: `BrowseHeader` + what the record shows (all genres, a family, or a lit genre) beside the genre record (`GenreDisc`) → Families (Side A / Side B, colour barcodes) + newest records → Most collected ranked rows + A–Z index, all coloured from sleeves. |
@@ -291,8 +291,8 @@ hero (`CoverHero` + `BoxHeroArt`) with the full text column.
   one (`trackArtistPage()`, from
   [compilations.json](../data/schemas.md#compilationsjson), loaded only for
   compilations).
-- **About this record** — the description uses a cream paper insert,
-  serif type and a drop cap. `ExpandableBody` collapses the notes to 460px
+- **About this record** — the serif description sits on the album background
+  below a thin rule, with the heading in the amber tracklist colour. `ExpandableBody` collapses the notes to 460px
   when the copy exceeds that height by at least 280px.
 - **Listen** — `MusicPlayerSection`: YouTube (the default when there are videos), Apple Music and Spotify tabs.
   The release's YouTube videos live in the YouTube tab (`AlbumTv`, a mini
@@ -315,8 +315,8 @@ hero (`CoverHero` + `BoxHeroArt`) with the full text column.
   four genre chips, from the artist's detail JSON via `artistFacts()` in
   `src/lib/artistFacts.ts` and left out until it loads; a group (Discogs
   members, or TheAudioDB's member count above one) reads as formed, since
-  TheAudioDB gives groups a born year too. Then the full-width bio, its
-  "Read more" fade in the page ground, and a link to their records.
+  TheAudioDB gives groups a born year too. The complete biography follows in one readable column,
+  with a link to their records underneath.
 
 **Sidebar:** release details, identifiers, pressing, sleeve colours, copyright.
 (There is no Last.fm counts panel: the collection only holds a snapshot of them, so they went stale.)
@@ -515,10 +515,12 @@ artist pages.) The nav follows it via `usePageFlood`, and the sleeve's dark
   and undated records keep individual entries. The latest copy represents the
   group. **All copies** shows every release separately. Opening a group
   loads the individual pressing years from cached release details.
-- **Biography** — a short introduction follows the shelf, or sits alongside
-  one or two titles on desktop. **Read biography** opens the longer of
-  `biography` and `services.lastfm.bio_content`, with markup and attribution
-  tails stripped. Various Artists retains its compilation shelves.
+- **Biography** — the full text follows the shelf in one column. The photo
+  and artist name sit alongside on desktop and above the text on phones.
+  Landscape photos keep their original framing. The page uses the longer of
+  `biography` and `services.lastfm.bio_content`. Both album and artist pages
+  use `cleanBiography` to strip markup and attribution tails and
+  `BiographyText` to show every paragraph. Various Artists keeps its compilation shelves.
 - **Similar artists** — in-collection artists from
   `services.lastfm.similar_artists[]` first, then genre-overlap candidates,
   shown as `ArtistCard`s.
