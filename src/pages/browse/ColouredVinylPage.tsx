@@ -152,7 +152,7 @@ export function ColouredVinylPage() {
           <EditorialEmpty title="Nothing here" detail="No coloured pressing matches that filter." />
         ) : (
           <>
-            <ul className="m-0 grid list-none grid-cols-2 gap-x-4 gap-y-10 p-0 sm:grid-cols-3 md:grid-cols-4 md:gap-x-6 lg:grid-cols-5 xl:grid-cols-6">
+            <ul className="catalogue-grid m-0 list-none gap-x-4 gap-y-10 p-0 md:gap-x-6">
               {visible.map(album => (
                 <li key={album.uri_release} className="min-w-0">
                   <DiscTile album={album} ground={floodFor(colorMap?.[album.uri_release]).ground} />

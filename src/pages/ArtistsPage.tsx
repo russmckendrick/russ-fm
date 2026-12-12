@@ -639,7 +639,7 @@ export function ArtistsPage() {
 
         {/* Grid ------------------------------------------------------------ */}
         {pending ? (
-          <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6" aria-live="polite" aria-busy>
+          <div className="catalogue-grid gap-x-4 gap-y-8 md:gap-x-6" aria-live="polite" aria-busy>
             {Array.from({ length: 12 }).map((_, i) => (
               <div key={i} className="flex flex-col items-center p-2">
                 <div className="aspect-square w-full animate-pulse bg-[var(--ground-3)] motion-reduce:animate-none" />
@@ -661,7 +661,7 @@ export function ArtistsPage() {
           sortBy === 'albums' ? (
             <RankedArtists artists={paginatedArtists} firstRank={startIndex + 1} topCount={topCount} colorMap={colorMap} />
           ) : (
-            <div className="grid grid-flow-row-dense grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 md:gap-x-6 lg:grid-cols-5 xl:grid-cols-6">
+            <div className="catalogue-grid grid-flow-row-dense gap-x-4 gap-y-8 md:gap-x-6">
               {paginatedArtists.map((artist, i) => {
                 const feature = artist.albumCount >= FEATURE_MIN_RECORDS;
                 const run = runOf(artist, sortBy);

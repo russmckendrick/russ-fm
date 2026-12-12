@@ -57,7 +57,7 @@ export function VariousShelves({ albums, compilations, colourMap }: VariousShelv
           ))}
         </div>
       </SectionHeading>
-      <div className="grid grid-cols-2 gap-x-5 gap-y-10 sm:grid-cols-3 md:gap-x-6 lg:grid-cols-4 xl:grid-cols-6">
+      <div className="catalogue-grid gap-x-5 gap-y-10 md:gap-x-6">
         {(all ? shown : shown.slice(0, FIRST)).map(({ album, shelf: s }) => {
           const credited = compilations?.releases[album.uri_release]?.artists;
           return (

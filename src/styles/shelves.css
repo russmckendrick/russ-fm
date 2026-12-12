@@ -46,20 +46,34 @@
   color: var(--ground);
 }
 
+/* Six releases fit 2, 3 or 6 across. Full catalogue pages also divide by 4. */
+.record-shelf, .catalogue-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (min-width: 640px) {
+  .catalogue-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (min-width: 768px) {
+  .record-shelf { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .catalogue-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+@media (min-width: 1101px) {
+  .record-shelf, .catalogue-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+
 /* Each rail extends halfway across both gaps so it ends with the last
    record, even in a partial row or beside an Albums run divider. */
 .record-shelf, .album-shelves {
-  --rail-gap: clamp(24px, 3vw, 54px);
+  --rail-gap: clamp(24px, 3vw, 28px);
   column-gap: var(--rail-gap);
 }
 
-.record-shelf {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  row-gap: 42px;
-}
+.record-shelf { row-gap: 42px; }
 
-.album-shelves { --rail-gap: 28px; }
 .shelf-jacket, .album-shelves .rec-flood-mat {
   position: relative;
   margin-bottom: 39px;
@@ -249,14 +263,19 @@
   .record-shelf[data-size="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 840px; }
   .record-shelf[data-size="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); --rail-gap: 5vw; }
   .record-shelf[data-size="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .record-shelf[data-size="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
 
 @media (max-width: 1100px) {
-  .record-shelf, .browse-bins { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .browse-bins { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 767px), (min-width: 1101px) and (max-width: 1279px) {
+  .shelf-jacket .sticker { scale: .86; transform-origin: top right; }
 }
 
 @media (max-width: 767px) {
-  .record-shelf, .browse-bins { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .browse-bins { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .shelf-heading { gap: 14px; }
   .shelf-heading h2 { width: 100%; font-stretch: 95%; font-size: clamp(24px, 7.25vw, 34px); }
   .shelf-heading > a, .shelf-order { margin-left: 0; }
@@ -264,7 +283,6 @@
   .shelf-order button { padding-inline: 10px; font-size: 13px; }
   .shelf-record p, .browse-shortcut { font-size: 14px; }
   .shelf-record small { font-size: 10px; }
-  .shelf-jacket .sticker { scale: .86; transform-origin: top right; }
   .browse-divider { padding: 12px 9px; }
   .browse-divider h2 { font-size: clamp(18px, 5vw, 30px); }
   .browse-divider svg { right: 6px; top: 10px; width: 14px; }

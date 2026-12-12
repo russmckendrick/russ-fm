@@ -30,7 +30,7 @@ export function AlsoAppearsOn({ artistUri, compilations, collection, own, colour
   return (
     <section className="flex flex-col gap-10">
       <SectionHeading title="Also appears on" note={`${records.length} ${records.length === 1 ? 'compilation' : 'compilations'}`} />
-      <div className="grid grid-cols-2 gap-x-5 gap-y-10 sm:grid-cols-3 md:gap-x-6 lg:grid-cols-4 xl:grid-cols-6">
+      <div className="catalogue-grid gap-x-5 gap-y-10 md:gap-x-6">
         {records.map(({ album, tracks }) => (
           <RecordTile
             key={album.uri_release}

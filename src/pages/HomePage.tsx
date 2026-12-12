@@ -257,7 +257,7 @@ function Hero({ featured, colours }: { featured: Album[]; colours: Record<string
 function LatestAdditions({ recent }: { recent: Album[] }) {
   const [start, setStart] = useState(0);
   const records = recent.slice(0, appConfig.homepage.recentlyAdded.displayCount);
-  const step = 5;
+  const step = 6;
   const shown = records.slice(start, start + step);
   if (!shown.length) return null;
   return (
@@ -422,7 +422,7 @@ function RandomPicks({ albums, colours }: { albums: Album[]; colours: Record<str
           Shuffle
         </button>
       </SectionHeading>
-      <div className="mt-8 grid grid-cols-2 gap-x-5 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 lg:gap-x-7">
+      <div className="mt-8 catalogue-grid gap-x-5 gap-y-8 lg:gap-x-7">
         {picks.map(album => (
           <RecordTile key={album.uri_release} album={album} palette={colours?.[album.uri_release]} meta={originalYear(album) ?? undefined} variant="flood" />
         ))}

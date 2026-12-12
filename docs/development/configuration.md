@@ -11,7 +11,7 @@ export const appConfig = {
   // Pagination settings
   pagination: {
     itemsPerPage: {
-      albums: 20,
+      albums: 24,
       artists: 24
     },
     showPageNumbers: 5
@@ -28,10 +28,10 @@ export const appConfig = {
   homepage: {
     hero: {
       numberOfFeaturedAlbums: 8,  // latest additions in the cover hero
-      autoRotateInterval: 7000    // ms per record
+      autoRotateInterval: 10000   // ms per record
     },
     recentlyAdded: {
-      displayCount: 16
+      displayCount: 18  // three pages of six releases
     },
     randomCollection: {
       displayCount: 12

@@ -23,7 +23,7 @@ export function WhoTurnsUp({ data }: { data: CompilationsData }) {
   return (
     <section className="flex flex-col gap-10">
       <SectionHeading title="Who turns up" note={`${cast.length} artists with records of their own`} />
-      <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-6">
         {shown.map(a => (
           <ArtistCard
             key={a.uri}

@@ -433,7 +433,7 @@ export function ArtistDetailPage() {
         {similarArtists.length > 0 && (
           <section className="flex flex-col gap-8">
             <SectionHeading title="Similar artists" />
-            <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
+            <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-6">
               {similarArtists.map(a => (
                 <ArtistCard key={a.uri} artist={a} palette={a.latestUri ? colourMap?.[a.latestUri] : null} />
               ))}

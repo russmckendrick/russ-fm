@@ -21,7 +21,7 @@ export const appConfig = {
       autoRotateInterval: 10000, // Auto-rotation interval in milliseconds
     },
     recentlyAdded: {
-      displayCount: 16, // Number of recently added albums to show
+      displayCount: 18, // Three pages of six releases
     },
     randomCollection: {
       displayCount: 12, // Number of random albums to show

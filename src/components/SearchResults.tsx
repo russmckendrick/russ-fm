@@ -108,7 +108,7 @@ export function SearchResults({
       {albums.length > 0 && (
         <ResultGroup label="Albums" count={albums.length} layout={layout}>
           {layout === 'grid' ? (
-            <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 md:gap-x-6 lg:grid-cols-5 xl:grid-cols-6">
+            <div className="catalogue-grid gap-x-4 gap-y-8 md:gap-x-6">
               {albums.map(result => (
                 <div key={`album-${result.id}`} onClickCapture={onResultClick}>
                   <RecordTile
@@ -138,7 +138,7 @@ export function SearchResults({
       {artists.length > 0 && (
         <ResultGroup label="Artists" count={artists.length} layout={layout}>
           {layout === 'grid' ? (
-            <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 md:gap-x-6 lg:grid-cols-5 xl:grid-cols-6">
+            <div className="catalogue-grid gap-x-4 gap-y-8 md:gap-x-6">
               {artists.map(result => (
                 <div key={`artist-${result.id}`} onClickCapture={onResultClick}>
                   <ArtistCard

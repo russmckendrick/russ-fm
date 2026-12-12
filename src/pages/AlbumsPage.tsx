@@ -306,7 +306,7 @@ export function AlbumsPage() {
 
         <div className="mt-10">
           {loading ? (
-            <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-6" aria-busy="true">
+            <div className="catalogue-grid gap-6" aria-busy="true">
               {Array.from({ length: 12 }).map((_, i) => (
                 <div key={i} className="aspect-square animate-pulse bg-[color:var(--ground-2)]" />
               ))}
@@ -319,7 +319,7 @@ export function AlbumsPage() {
           ) : colourMode ? (
             <ColourWall albums={visible} colours={colours} />
           ) : (
-            <div className="album-shelves grid grid-cols-2 gap-y-9 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+            <div className="album-shelves catalogue-grid gap-y-9">
               {tiles.map((a, i) => {
                 const run = albumRunOf(a, sort);
                 const newRun = run && (i === 0 || albumRunOf(tiles[i - 1], sort)?.key !== run.key);

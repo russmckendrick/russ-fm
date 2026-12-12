@@ -125,9 +125,10 @@ The home page sections are local components in `HomePage.tsx`; the old
   `prefers-reduced-motion` there is no bar and no auto-rotation. The
   featured releases' detail JSON is prefetched through `loadDetailJson()`,
   so opening one from the hero needs no further fetch.
-- **Latest additions** — `RecordShelf` shows five releases at a time with
-  newer and older controls. The list uses `homepage.recentlyAdded.displayCount`
-  and excludes box members. Each sleeve has a sticker showing the date added.
+- **Latest additions** — Newer and Older move through the latest 18 releases
+  in three pages of six, excluding box members. `RecordShelf` shows one row
+  of six from 1101px, two rows of three from 768px and three rows of two
+  on narrower screens. Each sleeve has a sticker showing the date added.
   The caption includes the original year, format, country and pressing colours
   where available. Each new copy gets its own place on this shelf.
 - **Most collected** — the top six artists by record count as `ArtistCard print`:
@@ -161,7 +162,7 @@ homepage: {
     numberOfFeaturedAlbums: 8, // records in the hero rotation
     autoRotateInterval: 10000, // ms per record
   },
-  recentlyAdded: { displayCount: 16 },
+  recentlyAdded: { displayCount: 18 },
   randomCollection: { displayCount: 12 },
 }
 ```

@@ -66,7 +66,7 @@ export function RecordCopies({ copies, current }: { copies: Album[]; current?: s
 
 export function RecordShelf({ groups, stickers = false }: { groups: Album[][]; stickers?: boolean }) {
   return (
-    <div className="record-shelf" data-size={Math.min(groups.length, 5)}>
+    <div className="record-shelf" data-size={groups.length}>
       {groups.map(copies => {
         const [album, second] = copies;
         const meta = [originalYear(album), format(album), album.country].filter(Boolean);

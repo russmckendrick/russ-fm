@@ -138,11 +138,19 @@ sleeve stays still while the contents rise on hover or focus.
 ### RecordShelf and RecordCopies
 
 `src/components/player/RecordShelf.tsx` renders the Home and Artist shelves.
+Shelves fit two, three or six items per row. On desktop, artist shelves
+with fewer than six titles size the columns to fit the available titles.
 Each item is a group of one or more releases. The first sleeve links to its
 release. A second sleeve and a disclosure appear for multiple copies.
 `RecordCopies` is also used above the album tracklist with the current copy
 marked. The shared rail, divider and sleeve notes styles live in
 `src/styles/shelves.css`.
+
+The same stylesheet defines `.catalogue-grid` for Albums, Artists, Search,
+Browse results, compilation grids and Random picks. It uses two columns by
+default, three from 640px, four from 768px and six from 1101px. Each count
+divides evenly into a 24-item page. Run dividers and featured artists still
+occupy grid cells, so grouped results can have shorter rows.
 
 ### PillLink and pills
 
