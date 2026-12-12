@@ -1,0 +1,256 @@
+/* Shared layout beneath the home room and the artist wall. */
+.shelf-page {
+  padding-top: clamp(36px, 4vw, 60px);
+  gap: clamp(52px, 5vw, 80px);
+  color: var(--cream);
+}
+
+.shelf-page > section:not(:first-child) {
+  padding-top: 38px;
+  border-top: 1px solid var(--cream-rule);
+}
+
+.shelf-page > section:not(:first-child) h2 { font-size: clamp(26px, 3.2vw, 50px); }
+
+.shelf-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: clamp(28px, 3vw, 48px);
+}
+
+.shelf-heading h2 {
+  font-size: clamp(32px, 3.7vw, 60px);
+  font-stretch: 120%;
+  line-height: .97;
+}
+
+.shelf-heading > a, .shelf-order { margin-left: auto; }
+.shelf-order { display: flex; flex-wrap: wrap; gap: 7px; }
+.shelf-heading button {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: 30px;
+  border: 1px solid var(--cream-rule);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.shelf-order button { padding-inline: 16px; }
+.shelf-heading button:disabled { opacity: .36; }
+.shelf-heading button:enabled:hover, .shelf-order button[aria-pressed=true] {
+  background: var(--cream);
+  color: var(--ground);
+}
+
+/* Each rail extends halfway across both gaps so it ends with the last
+   record, even in a partial row or beside an Albums run divider. */
+.record-shelf, .album-shelves {
+  --rail-gap: clamp(24px, 3vw, 54px);
+  column-gap: var(--rail-gap);
+}
+
+.record-shelf {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  row-gap: 42px;
+}
+
+.album-shelves { --rail-gap: 28px; }
+.shelf-jacket, .album-shelves .rec-flood-mat {
+  position: relative;
+  margin-bottom: 39px;
+}
+
+.shelf-jacket::after, .album-shelves .rec-flood-mat::after {
+  content: '';
+  position: absolute;
+  top: calc(100% - 2px);
+  height: 18px;
+  inset-inline: calc(-.5 * var(--rail-gap) - .25px);
+  z-index: 4;
+  background:
+    linear-gradient(#edc49b, #be9068 9%, #573d2e 13%, transparent 21%, #27150c66 87%, #230e0580 92%, #110805),
+    repeating-linear-gradient(179.5deg, #63371438, #e7aa6320 1px, #32180720 2px, #ed9c4e33 3px), #906140;
+  box-shadow: 0 10px 13px -4px #000a, 0 22px 31px #0005;
+  pointer-events: none;
+}
+
+.shelf-record { display: block; overflow-wrap: anywhere; }
+.shelf-record h3 { font-size: clamp(17px, 1.37vw, 22px); font-weight: 800; line-height: 1.23; }
+.shelf-record p { margin-top: 4px; line-height: 1.23; color: var(--cream-dim); }
+.shelf-record small {
+  display: block;
+  margin-top: 7px;
+  font: 500 11px/1.45 var(--font-mono);
+  color: #bdb7b0;
+  text-transform: uppercase;
+}
+
+.shelf-second {
+  position: absolute;
+  width: 94%;
+  top: -2%;
+  left: 8%;
+  rotate: 6deg;
+  box-shadow: 0 2px 12px #0007;
+}
+
+.shelf-jacket .sleeve { rotate: -1.25deg; transform-origin: bottom; }
+.record-shelf article:nth-child(even) .sleeve { rotate: 1.15deg; }
+.shelf-jacket .sticker { animation: none; }
+
+.shelf-record:hover h3, .pressing-link[href]:hover b, .browse-shortcut:hover span:first-child {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.record-copies summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  width: fit-content;
+  font-weight: 700;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.record-copies summary::after { content: '+'; font: 20px var(--font-mono); }
+.record-copies[open] summary::after { content: '−'; }
+.pressing-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-top: 1px solid var(--cream-rule);
+  padding-block: 10px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.shelf-biography { border-top: 1px solid var(--cream-rule); padding-top: 28px; margin-top: 52px; }
+.shelf-biography > p { font-size: clamp(20px, 1.8vw, 30px); max-width: 64ch; line-height: 1.36; }
+
+/* Keep the existing pop-out discs and box contents on the albums index. */
+.album-shelves .rec-flood-mat { padding: 0; background: none; box-shadow: none; }
+.album-shelves .rec-flood:is(:hover,:focus-visible) .rec-flood-mat { transform: none; }
+.album-shelves .rec-flood > div:last-child span:first-child { white-space: normal; overflow-wrap: anywhere; }
+
+/* Index of browse bins. The direct links sit outside the main bin link. */
+.browse-bins {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: clamp(24px, 3vw, 54px);
+}
+
+.browse-bin { display: block; }
+.browse-covers { position: relative; aspect-ratio: 1.08; }
+.browse-covers .sleeve { position: absolute; width: 79%; bottom: 0; left: 10%; }
+.browse-covers .sleeve:first-child:not(:only-child) { transform: translate(-8%,-8%) rotate(-7deg); }
+.browse-covers .sleeve:nth-child(2):not(:last-child) { transform: translate(9%,-5%) rotate(7deg); }
+.browse-divider {
+  position: relative;
+  z-index: 5;
+  margin-top: -14%;
+  padding: 18px 13px;
+  border-radius: 4px;
+  color: var(--bin-ink);
+  background: var(--stock-grain-neutral), var(--bin);
+  box-shadow: 0 13px 24px -10px #0008;
+}
+
+.browse-divider::before {
+  content: '';
+  background: inherit;
+  position: absolute;
+  width: 40%;
+  height: 15px;
+  bottom: 99%;
+  border-radius: 5px 5px 0 0;
+}
+
+.browse-divider h2 { padding-right: 18px; font-size: clamp(22px, 2.1vw, 36px); font-stretch: 75%; line-height: .97; }
+.browse-divider svg { position: absolute; right: 11px; top: 17px; }
+.browse-shortcut {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 46px;
+  gap: 8px;
+  border-top: 1px solid var(--cream-rule);
+}
+
+/* The record's paper insert inherits the same ink through the measured
+   expandable copy and its buttons. */
+.sleeve-notes {
+  --notes-paper: #f4ebd8;
+  --cream: #241e19;
+  --ink-2: var(--cream);
+  --cream-dim: #655b51;
+  --cream-rule: #26180f3d;
+  color: var(--cream);
+  background: var(--stock-grain), var(--notes-paper);
+  padding: clamp(22px, 3vw, 52px);
+  box-shadow: 0 18px 40px #0004;
+  overflow-wrap: anywhere;
+}
+
+.sleeve-notes h2 { color: #a63b22; }
+.sleeve-notes p { font-family: Georgia, serif; letter-spacing: -.025em; font-size: 18px; max-width: 72ch; }
+.sleeve-notes .liner-lead { font-size: clamp(19px, 1.6vw, 26px); }
+.sleeve-notes .liner-lead::first-letter {
+  float: left;
+  font: bold 3.3em/.8 Georgia, serif;
+  margin: 5px 9px 0 0;
+  color: #a63b22;
+}
+
+.sleeve-notes button, .sleeve-notes button:hover { color: var(--cream); background: var(--notes-paper); border-color: var(--cream-rule); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .shelf-jacket .sleeve, .browse-covers .sleeve { transition: transform .28s var(--ease-out); }
+  .shelf-record:is(:hover,:focus-visible) .sleeve { transform: translateY(-6%); }
+  .browse-bin:is(:hover,:focus-visible) .sleeve:last-child { transform: translateY(-14%); }
+}
+
+@media (min-width: 1101px) {
+  .artist-shelf[data-short=true] { display: grid; grid-template-columns: 1fr 1fr; column-gap: 6vw; }
+  .artist-shelf[data-short=true] .shelf-heading { grid-column: 1 / -1; }
+  .artist-shelf[data-short=true] .shelf-biography { margin: 0; border: none; padding: 0; }
+  .record-shelf[data-size="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 840px; }
+  .record-shelf[data-size="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); --rail-gap: 5vw; }
+  .record-shelf[data-size="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+@media (max-width: 1100px) {
+  .record-shelf, .browse-bins { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 767px) {
+  .record-shelf, .browse-bins { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .shelf-heading { gap: 14px; }
+  .shelf-heading h2 { width: 100%; font-stretch: 95%; font-size: clamp(24px, 7.25vw, 34px); }
+  .shelf-heading > a, .shelf-order { margin-left: 0; }
+  .shelf-heading > a + div { margin-left: auto; }
+  .shelf-order button { padding-inline: 10px; font-size: 13px; }
+  .shelf-record p, .browse-shortcut { font-size: 14px; }
+  .shelf-record small { font-size: 10px; }
+  .shelf-jacket .sticker { scale: .86; transform-origin: top right; }
+  .browse-divider { padding: 12px 9px; }
+  .browse-divider h2 { font-size: clamp(18px, 5vw, 30px); }
+  .browse-divider svg { right: 6px; top: 10px; width: 14px; }
+  .album-filters [aria-label=Sort] { width: 100%; border-radius: 16px; justify-content: space-around; }
+  .album-filters [aria-label=Sort] button { padding-inline: 5px; font-size: clamp(11px, 3.4vw, 14px); }
+  .album-filters label:has(input[type=search]) { flex-basis: 100%; }
+  .album-filters label:has(select) { width: calc(50% - 6px); }
+  .album-filters select { min-width: 0; }
+}
+
+@media (max-width: 1023px) {
+  .album-shelves { --rail-gap: 20px; }
+}
+
+.record-shelf[data-size="1"] { grid-template-columns: min(100%, 400px); }

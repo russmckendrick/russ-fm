@@ -87,9 +87,8 @@ export function groupByFacet(facet: FacetConfig, albums: Album[]): Map<string, A
 export interface FacetSummary<T extends Album = Album> {
   /** How many distinct values the facet has (labels, decades, …). */
   distinct: number;
-  /** The value with the most records, as displayed. */
-  topName: string;
-  topCount: number;
+  /** Reuse the grouped records for the direct links under each bin. */
+  groups: Map<string, T[]>;
   /** Every record under the top value, in the order given. */
   topAlbums: T[];
   /** Sleeves for a fan from the top value, most vivid first. */
@@ -104,19 +103,16 @@ export interface FacetSummary<T extends Album = Album> {
 export function summariseFacet(key: FacetKey, albums: Album[], map: ColourMap, fanSize = 5): FacetSummary {
   const facet = FACETS[key];
   const groups = groupByFacet(facet, albums);
-  let topName = '';
   let top: Album[] = [];
-  for (const [name, list] of groups) {
+  for (const list of groups.values()) {
     if (list.length > top.length) {
-      topName = name;
       top = list;
     }
   }
   const fan = pickSleeves(top, map, fanSize);
   return {
     distinct: groups.size,
-    topName: facet.displayName ? facet.displayName(topName) : topName,
-    topCount: top.length,
+    groups,
     topAlbums: top,
     fan,
     flood: floodForUri(fan[0]?.uri_release, map),

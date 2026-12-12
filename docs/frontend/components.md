@@ -121,8 +121,7 @@ release or a search result (no `vinyl_colours`) pass them from
 [`useVinylColours`](./hooks.md#usevinylcolours). The image is always the `medium`
 size.
 
-**Flood variant** (`variant="flood"`, the home page's Latest additions and
-Random picks and the `/albums` grid): the sleeve sits in a mat of its own
+**Flood variant** (`variant="flood"`, Random picks and the `/albums` grid): the sleeve sits in a mat of its own
 flood colour, the album twin of the artists' paper prints (same 5.5% border
 and shadow), with the secondary sleeve colour as a 4px lip along the foot and
 the text on the ground below. On hover the mat lifts a touch and what is
@@ -132,10 +131,18 @@ or for a box set the sleeves of up to four of its `boxset_contents`. Landing
 spots are `POP_FAN` in `RecordTile.tsx` (after `ArtistCard`'s fan, items at
 76% of the cover, on the centre label of each disc the sleeve itself); the
 motion is `.rec-pop` in `player.css`. Only the hovered tile's
-discs spin. Member sleeves load on first hover. A horizontal shelf of flood
-tiles clips the pop-out (a scroller clips overflow), so the home row takes
-`pt-40` and pulls itself back up with `-mt-32`, `pointer-events-none` on the
-row (and `auto` on the tiles) keeping the heading's link clickable.
+discs spin. Member sleeves load on first hover. On `/albums` the
+`.album-shelves` grid replaces the coloured mat with a wooden rail. The
+sleeve stays still while the contents rise on hover or focus.
+
+### RecordShelf and RecordCopies
+
+`src/components/player/RecordShelf.tsx` renders the Home and Artist shelves.
+Each item is a group of one or more releases. The first sleeve links to its
+release. A second sleeve and a disclosure appear for multiple copies.
+`RecordCopies` is also used above the album tracklist with the current copy
+marked. The shared rail, divider and paper styles live in
+`src/styles/shelves.css`.
 
 ### PillLink and pills
 

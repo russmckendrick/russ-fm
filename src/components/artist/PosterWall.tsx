@@ -152,7 +152,7 @@ export function PosterWall({ wall, photo, photoPosition, onPhotoError, name, sle
                 .then(() => setLoaded(wall.id))
             }
           />
-          {motion && <HeaderDepth key={wall.id} family="artist-walls" room={wall.id} bounds={g.img} />}
+          {motion && <HeaderDepth key={`depth-${wall.id}`} family="artist-walls" room={wall.id} bounds={g.img} />}
           <div className="artist-wall-tint" aria-hidden style={{ ...g.img, background: tint }} />
         </div>
       )}

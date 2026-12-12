@@ -7,9 +7,9 @@ interface StickerProps {
   /** Bottom line; defaults to the year. */
   footer?: string;
   /** The dark of the record (its ground): small print, and the date when `color` is too pale. */
-  background: string;
+  background?: string;
   /** The record's colour (its flood): the date, printed big. */
-  color: string;
+  color?: string;
   size?: 'lg' | 'sm';
   className?: string;
 }
@@ -24,7 +24,7 @@ const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', '
  * top line; `background` and `color` are kept for callers but not printed.
  */
 export function Sticker({ date, label = 'Added', footer, size = 'lg', className }: StickerProps) {
-  const d = new Date(date);
+  const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(date) ? date + 'T12:00:00' : date);
   if (Number.isNaN(d.getTime())) return null;
   const printed = `${d.getDate()} ${MONTHS[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`;
   const lg = size === 'lg';

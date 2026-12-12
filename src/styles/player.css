@@ -275,6 +275,8 @@ body {
    worn ink on the label, and a spindle hole. The label is far bigger than a
    real one so its print stays readable. */
 .release-press {
+  /* Keep the rotating sheen inside the disc on narrow screens. */
+  overflow: clip;
   position: relative;
   width: 100%;
   max-width: 340px;
@@ -2486,14 +2488,14 @@ body {
 
 /* --- Tracklist (album page) ---------------------------------------------- */
 /* A side's heading: its letter large in the page accent (--tl-accent), the running
-   time opposite, over a rule in the accent. */
+   time opposite, over a fine rule. */
 .tl-side {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
   gap: 16px;
   padding-bottom: 12px;
-  border-bottom: 2px solid var(--tl-accent);
+  border-bottom: 2px solid var(--cream-rule);
 }
 
 /* A row, as on the back of a sleeve: position, title, dot leaders, time. */
@@ -2502,7 +2504,7 @@ body {
   align-items: baseline;
   gap: 12px;
   margin: 0 -8px;
-  padding: 11px 8px;
+  padding: 7px 8px;
   border-radius: 8px;
   transition: background-color 0.2s var(--ease-out);
 }

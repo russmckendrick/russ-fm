@@ -2,8 +2,8 @@ import { useState, useEffect, useMemo, type CSSProperties, type ReactNode } from
 import { useParams, Link } from 'react-router-dom';
 import { ArrowUpRight, Tv, Waypoints } from 'lucide-react';
 import { ArtistCard } from '@/components/ArtistCard';
-import { PillLink, RecordTile, SectionHeading, bandFromFlood, newestFlood, usePageFlood } from '@/components/player';
-import { ExpandableBody, LinerNotes } from '@/components/player/LinerNotes';
+import { PillLink, SectionHeading, bandFromFlood, newestFlood, usePageFlood } from '@/components/player';
+import { ArtistShelf } from '@/components/artist/ArtistShelf';
 import { serviceIconFor } from '@/components/player/service-icon';
 import { PosterWall } from '@/components/artist/PosterWall';
 import { usePageTitle } from '@/hooks/usePageTitle';
@@ -30,33 +30,7 @@ import { originalYear } from '@/lib/releaseYear';
 import { cn } from '@/lib/utils';
 import { getAlbumImageFromData, getArtistFanartFromData, getArtistImageFromData, getArtistOGImageUrl, getArtistPhotoFromData } from '@/lib/image-utils';
 import { appConfig } from '@/config/app.config';
-import type { Album as CollectionAlbum, AlbumMember } from '@/types/album';
-
-interface Album {
-  release_name: string;
-  release_artist: string;
-  artists?: Array<{
-    name: string;
-    uri_artist: string;
-    json_detailed_artist: string;
-    images_uri_artist: { 'hi-res': string; medium: string };
-  }>;
-  members?: AlbumMember[];
-  genre_names: string[];
-  styles?: string[];
-  uri_release: string;
-  uri_artist: string;
-  date_added: string;
-  date_release_year: string;
-  year_original?: number | null;
-  vinyl_colours?: string[];
-  json_detailed_release: string;
-  json_detailed_artist: string;
-  images_uri_release: { 'hi-res': string; medium: string };
-  images_uri_artist: { 'hi-res': string; medium: string };
-  format_primary?: string | null;
-  labels?: string[];
-}
+import type { Album } from '@/types/album';
 
 interface ArtistImageEntry {
   type?: string;
@@ -165,8 +139,7 @@ function buildArtistJsonLd({
 
 export function ArtistDetailPage() {
   const { artistPath } = useParams<{ artistPath: string }>();
-  const { albums: rawCollection, loading } = useCollection();
-  const collection = rawCollection as unknown as Album[];
+  const { albums: collection, loading } = useCollection();
   const { albums, artistJsonUrl } = useMemo(() => findArtistAlbums(collection, artistPath), [collection, artistPath]);
   const [detail, setDetail] = useState<{ url: string; data: ArtistData } | null>(null);
   const artistData = detail && detail.url === artistJsonUrl ? detail.data : null;
@@ -178,11 +151,6 @@ export function ArtistDetailPage() {
 
   // Newest additions first (also drives the flood below).
   const byAdded = useMemo(() => [...albums].sort((a, b) => b.date_added.localeCompare(a.date_added)), [albums]);
-  const [order, setOrder] = useState<DiscographyOrder>('added');
-  const discography = useMemo(
-    () => (order === 'added' ? [{ label: '', albums: byAdded }] : groupByDecade(albums)),
-    [order, byAdded, albums],
-  );
 
   // The page takes the newest addition's sleeve colour, skipping monochrome
   // ones: the band under the hero, the wall's tint and the name's overprint.
@@ -224,17 +192,17 @@ export function ArtistDetailPage() {
   // only shows when there are some. tv.json is shared with the TV and album pages.
   const [tvVideos, setTvVideos] = useState(0);
   useEffect(() => {
-    if (!artistPath || !rawCollection.length) return;
+    if (!artistPath || !collection.length) return;
     let alive = true;
     loadTv()
       .then(tv => {
-        if (alive) setTvVideos(artistChannel(tv, rawCollection, artistPath)?.items.length ?? 0);
+        if (alive) setTvVideos(artistChannel(tv, collection, artistPath)?.items.length ?? 0);
       })
       .catch(() => undefined);
     return () => {
       alive = false;
     };
-  }, [artistPath, rawCollection]);
+  }, [artistPath, collection]);
 
   const pageTitle = artistData && various
     ? `${VARIOUS_NAME} — ${albums.length} compilations in collection | Russ.fm`
@@ -356,25 +324,27 @@ export function ArtistDetailPage() {
   return (
     <div>
       {/* Pulled up under the sticky header (64px, 84px from md), which is see-through here. */}
-      <div className="artist-wall relative -mt-16 h-[clamp(420px,125vw,940px)] md:-mt-[84px] md:h-[clamp(460px,78svh,940px)] lg:h-[clamp(560px,94svh,1100px)]">
-        {imageInfo !== undefined && (
-          <PosterWall
-            wall={wall}
-            photo={posterSrc}
-            photoPosition={posterPosition}
-            onPhotoError={onFanart && fanartSrc ? () => setFailedFanart(fanartSrc) : undefined}
-            name={artistName}
-            sleeves={uniqueTitles(byAdded).slice(0, 4).map(a => ({
-              key: a.uri_release,
-              src: getAlbumImageFromData(a.uri_release, 'medium'),
-              title: a.release_name,
-              href: a.uri_release,
-            }))}
-            tint={flood.top}
-            bottomInset={bandInset}
-            className="h-full"
-          />
-        )}
+      <div className="relative -mt-16 md:-mt-[84px]">
+        <div className="artist-wall h-[clamp(420px,125vw,940px)] md:h-[clamp(460px,78svh,940px)] lg:h-[clamp(560px,94svh,1100px)]">
+          {imageInfo !== undefined && (
+            <PosterWall
+              wall={wall}
+              photo={posterSrc}
+              photoPosition={posterPosition}
+              onPhotoError={onFanart && fanartSrc ? () => setFailedFanart(fanartSrc) : undefined}
+              name={artistName}
+              sleeves={uniqueTitles(byAdded).slice(0, 4).map(a => ({
+                key: a.uri_release,
+                src: getAlbumImageFromData(a.uri_release, 'medium'),
+                title: a.release_name,
+                href: a.uri_release,
+              }))}
+              tint={flood.top}
+              bottomInset={bandInset}
+              className="h-full"
+            />
+          )}
+        </div>
       {/* The facts sit on the wall itself, on glass: no band of their own. */}
       <section ref={bandRef} className="glass-band" style={{ '--band-tint': flood.top } as CSSProperties}>
         <div className="mx-auto flex w-full max-w-[1640px] flex-col gap-4 px-5 pb-6 md:min-h-[72px] md:flex-row md:items-center md:gap-10 md:px-10 md:pb-6 lg:px-14 lg:pb-8">
@@ -428,82 +398,14 @@ export function ArtistDetailPage() {
       </section>
       </div>
 
-      <div className="mx-auto flex w-full max-w-[1640px] flex-col gap-24 px-5 pt-12 md:px-10 lg:px-14 lg:pt-14">
-        {bio && (
-          <section className="flex flex-col gap-8">
-            {/* The lede opens the section; the heading is kept for screen readers and the outline only. */}
-            <h2 className="sr-only">Biography</h2>
-            <ExpandableBody fade={flood.ground} collapsedMaxHeight={520} spare={300}>
-              <LinerNotes text={bio} wide />
-            </ExpandableBody>
-          </section>
-        )}
-
+      <div className="shelf-page mx-auto flex w-full max-w-[1640px] flex-col px-5 md:px-10 lg:px-14">
         {various ? (
-          <VariousShelves albums={byAdded} compilations={compilations} colourMap={colourMap} />
+          <>
+            {bio && <p className="text-xl">{bio}</p>}
+            <VariousShelves albums={byAdded} compilations={compilations} colourMap={colourMap} />
+          </>
         ) : (
-          <section className="flex flex-col gap-10">
-            <SectionHeading
-              title="Discography"
-              note={`${albums.length} ${albums.length === 1 ? 'record' : 'records'}${order === 'added' ? ' · newest additions first' : ' · by original release'}`}
-            >
-              {albums.length > 1 && (
-                <div role="group" aria-label="Order" className="flex gap-1 rounded-full bg-[color:var(--ground-2)] p-1">
-                  {DISCOGRAPHY_ORDERS.map(o => (
-                    <button
-                      key={o.value}
-                      type="button"
-                      aria-pressed={order === o.value}
-                      onClick={() => setOrder(o.value)}
-                      className={cn(
-                        'h-10 rounded-full px-4 text-[14px] font-bold transition-colors',
-                        order === o.value ? 'bg-[color:var(--cream)] text-[color:var(--ground)]' : 'hover:bg-[color:var(--ground-3)]',
-                      )}
-                    >
-                      {o.label}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </SectionHeading>
-            <div className="flex flex-col">
-              {discography.map(group => (
-                <div
-                  key={group.label || 'all'}
-                  className={cn(
-                    'grid gap-6 border-t py-10 first:border-t-0 first:pt-0',
-                    group.label && 'lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-10',
-                  )}
-                  style={{ borderColor: 'var(--cream-rule)' }}
-                >
-                  {group.label && (
-                    <div className="flex items-baseline gap-4 lg:sticky lg:top-28 lg:flex-col lg:gap-2 lg:self-start">
-                      <h3 className="t-disp m-0 text-[36px] md:text-[48px]">{group.label}</h3>
-                      <span className="t-mono text-[12px] text-[color:var(--cream-dim)]">
-                        {group.albums.length} {group.albums.length === 1 ? 'record' : 'records'}
-                      </span>
-                    </div>
-                  )}
-                  <div className={cn('grid grid-cols-2 gap-x-5 gap-y-10 sm:grid-cols-3 md:gap-x-6', group.label ? 'xl:grid-cols-5' : 'lg:grid-cols-4 xl:grid-cols-6')}>
-                    {group.albums.map(a => (
-                      <RecordTile
-                        key={a.uri_release}
-                        album={a}
-                        palette={colourMap?.[a.uri_release]}
-                        showArtist={a.release_artist !== artistName}
-                        meta={[
-                          order === 'added' ? `Added ${formatAdded(a.date_added)}` : originalYear(a) ?? 'Undated',
-                          a.format_primary === 'Box Set' ? 'Box set' : null,
-                        ]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      />
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
+          <ArtistShelf albums={byAdded} bio={bio} />
         )}
 
         {various ? (
@@ -512,7 +414,7 @@ export function ArtistDetailPage() {
           <AlsoAppearsOn
             artistUri={artistUri}
             compilations={compilations}
-            collection={rawCollection}
+            collection={collection}
             own={new Set(albums.map(a => a.uri_release))}
             colourMap={colourMap}
           />
@@ -544,7 +446,7 @@ function pickBiography(data?: ArtistData | null): string | null {
 
 function cleanBiography(raw?: string): string | null {
   if (!raw) return null;
-  let bio = raw.replace(/<[^>]*>/g, '').trim();
+  let bio = raw.replace(/<[^>]*>/g, '').replaceAll('Â£', '£').trim();
   const readMore = bio.indexOf('Read more on Last.fm');
   if (readMore !== -1) bio = bio.substring(0, readMore).trim();
   const wiki = bio.indexOf('Full Wikipedia article:');
@@ -574,17 +476,17 @@ function findArtistAlbums(collection: Album[], artistPath: string | undefined): 
   if (!artistJsonUrl) {
     for (const album of albums) {
       const p = album.uri_artist.replace('/artist/', '').replace('/', '');
-      if (decodedArtistPath === sanitizeFolderName(p)) { artistJsonUrl = album.json_detailed_artist; break; }
+      if (decodedArtistPath === sanitizeFolderName(p)) { artistJsonUrl = album.json_detailed_artist ?? null; break; }
     }
   }
-  return { albums, artistJsonUrl: artistJsonUrl ?? albums[0].json_detailed_artist };
+  return { albums, artistJsonUrl: artistJsonUrl ?? albums[0].json_detailed_artist ?? null };
 }
 
 /** Six artists who share genres with this one, Last.fm's similar artists first. */
 function findSimilarArtists(collection: Album[], artistPath: string | undefined, artistName: string, lastfmSimilarNames: string[]) {
   if (!collection.length) return [];
 
-  const explorer = getGenreExplorer(collection as unknown as CollectionAlbum[]);
+  const explorer = getGenreExplorer(collection);
   const selectedArtist =
     resolveArtist(explorer.allGenre, artistPath) ||
     explorer.allGenre.artists.find((candidate) => candidate.name.toLowerCase() === artistName.toLowerCase());
@@ -613,11 +515,6 @@ function findSimilarArtists(collection: Album[], artistPath: string | undefined,
   });
 }
 
-function formatAdded(value: string): string {
-  const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? value : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-}
-
 /** One record per title, newest first: two pressings of a record show once on the poster. */
 function uniqueTitles<T extends { release_name: string }>(albums: T[]): T[] {
   const seen = new Set<string>();
@@ -627,30 +524,4 @@ function uniqueTitles<T extends { release_name: string }>(albums: T[]): T[] {
     seen.add(key);
     return true;
   });
-}
-
-type DiscographyOrder = 'added' | 'year';
-
-const DISCOGRAPHY_ORDERS: Array<{ value: DiscographyOrder; label: string }> = [
-  { value: 'added', label: 'Recently added' },
-  { value: 'year', label: 'By year' },
-];
-
-/** Records grouped by decade of original release (Discogs master year), oldest first. */
-function groupByDecade(albums: Album[]): Array<{ label: string; albums: Album[] }> {
-  const sorted = [...albums].sort((a, b) => {
-    const ya = originalYear(a);
-    const yb = originalYear(b);
-    if (ya !== yb) return ya === null ? 1 : yb === null ? -1 : ya - yb;
-    return a.release_name.localeCompare(b.release_name);
-  });
-  const groups: Array<{ label: string; albums: Album[] }> = [];
-  for (const album of sorted) {
-    const y = originalYear(album);
-    const label = y === null ? 'Undated' : `${Math.floor(y / 10) * 10}s`;
-    const last = groups[groups.length - 1];
-    if (last?.label === label) last.albums.push(album);
-    else groups.push({ label, albums: [album] });
-  }
-  return groups;
 }

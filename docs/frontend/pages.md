@@ -13,14 +13,15 @@ This document covers the route-level page components in russ.fm.
 
 | Route | Structure |
 |-------|-----------|
-| `/` | `ReleaseRoom` rotating through the latest additions → Latest additions row → Most collected (taped prints) → Genres (bin dividers) → By the numbers (random /stats facts pinned under sleeves) → Random picks → Browse by colour strip. |
+| `/` | `ReleaseRoom` rotating through the latest additions → Latest additions shelf → Most collected (taped prints) → Genres (bin dividers) → By the numbers (random /stats facts pinned under sleeves) → Random picks → Browse by colour strip. |
 | `/albums/:page` | `Albums` title with the count in dim type (with `sort=colour`, a compact title and colour-family paint chips that jump through the wall) → sort pills (incl. Colour) → format chips → search + Genre / Year pill selects → `RecordTile` grid (each month or letter `RunDivider` opens a new row), or the colour wall when `sort=colour` → pill pager. |
-| `/album/:slug` | `ReleaseRoom` (the record's listening room) with the credit on a glass band over it → About → Tracklist by side → Listen → Videos → artist bios → details sidebar → More by the artist → Similar albums. Box sets swap in the box hero and an "In this box" section. |
-| `/artist/:slug` | Flood panel (portrait, name, stats, bio, a "Watch N videos" pill to the artist's TV channel when they have videos, service pills, genre links) → Discography (record tiles, Recently added / By year toggle) → Similar artists. The flood is the hero photo's own colour (the newest sleeve's until the photo's notes load). |
+| `/album/:slug` | `ReleaseRoom` (the record's listening room) with the credit on a glass band over it → Other copies when available → Tracklist by side → Sleeve notes → Listen → Videos → artist bios → details sidebar → More by the artist → Similar albums. Box sets swap in the box hero and an "In this box" section. |
+| `/artist/:slug` | Poster wall and facts → On the shelf with grouped copies → Expandable biography → Also appears on → Similar artists. |
 | `/artists/:page` | `Artists` title with count → search + sort pills → A–Z strip → `ArtistCard` print grid with letter (A–Z) or month (Latest added) dividers, or a ranked list (Most records) → pill pager. |
 | `/search?q=…` | `Search` title with count → search field → All / Albums / Artists pills → `SearchResults` grid. |
 | `/genres` | Flood band: `BrowseHeader` + what the record shows (all genres, a family, or a lit genre) beside the genre record (`GenreDisc`) → Families (Side A / Side B, colour barcodes) + newest records → Most collected ranked rows + A–Z index, all coloured from sleeves. |
-| `/browse`, `/labels`, `/decades`, `/countries` | A record-fair stall with a sleeve in front of each crate (`SleeveRoom`, `browse`) → `BrowseHeader` → `FacetCard` colour cards → chips for the long tail. |
+| `/browse` | Record-fair stall → Five record bins with links to the most common values and examples of coloured vinyl. |
+| `/labels`, `/decades`, `/countries` | A record-fair stall with a sleeve in front of each crate (`SleeveRoom`, `browse`) → `BrowseHeader` → `FacetCard` colour cards → chips for the long tail. |
 | `/coloured-vinyl` | A pressing plant's wall of six discs (`SleeveRoom`, `coloured`) → `BrowseHeader` → colour-family and pattern filter chips → a wall of still records: each coloured pressing drawn as a disc in its real colour with the sleeve on its label. |
 | `/label/:slug`, `/decade/:slug`, `/country/:slug`, `/genre/:slug` | A shop window with five of the value's sleeves (`SleeveRoom`, `facet`) → flood band with the title, counts and most collected artists → paginated `RecordTile` grid. |
 | `/stats` | Record shelving (six face-out records, each under a random collection fact on a pinned tag) → band → eight chapters from the album and artist data (arrivals, home countries, the long haul, the shelf end to end, spec sheet, when it was made, behind the glass, owners) → latest additions. |
@@ -124,10 +125,11 @@ The home page sections are local components in `HomePage.tsx`; the old
   `prefers-reduced-motion` there is no bar and no auto-rotation. The
   featured releases' detail JSON is prefetched through `loadDetailJson()`,
   so opening one from the hero needs no further fetch.
-- **Latest additions** — horizontal `shelf-scroll` row of `RecordTile`s,
-  with the number added this year as the note.
-  Two copies of one record in the row show their pressing colour in place of
-  the format (Village Green, Oxblood), so they don't read as a repeat.
+- **Latest additions** — `RecordShelf` shows five releases at a time with
+  newer and older controls. The list uses `homepage.recentlyAdded.displayCount`
+  and excludes box members. Each sleeve has a sticker showing the date added.
+  The caption includes the original year, format, country and pressing colours
+  where available. Each new copy gets its own place on this shelf.
 - **Most collected** — the top six artists by record count as `ArtistCard print`:
   taped-up prints, as on the /artists wall, with their latest sleeves fanning out
   on hover.
@@ -181,7 +183,9 @@ divider is complete (the shelf's records show twice). A one-row band below it ho
 title and count, plus Vinyl, Box sets and Added this year. Any other view
 keeps the `FloodBand` title. See [index headers](./index-headers.md).
 
-In every sort but Colour, the grid of `RecordTile`s is filed in runs. A
+In every sort but Colour, the grid of `RecordTile`s is filed in runs.
+The sleeves sit on rails that end at the last record of each row. They
+retain the hover and focus preview of the discs or box contents. A
 `RunDivider` card leads each run inline, as tall as the tiles, with the
 run's record count across all pages. Each sort has its own run
 (`albumRunOf()` in `src/lib/runs.ts`):
@@ -264,11 +268,9 @@ hero (`CoverHero` + `BoxHeroArt`) with the full text column.
 
 **Main column:**
 
-- **About this record** (the heading is visually hidden, so the copy opens the page) — the description as liner notes (`LinerNotes`): the
-  first paragraph set large as a lede, the rest in two columns from `lg`.
-  "Read more" (`ExpandableBody`) only appears when the copy is really long:
-  it is measured, and collapses to 460px only if it runs 280px or more past
-  that (the artist bio: 300px and 220px), so it never opens onto a line or two.
+- **Copies on the shelf** — if another release matches this one, a disclosure
+  opens the list of copies with links and pressing dates. See the matching
+  rules under ArtistDetailPage below.
 - **Tracklist** — set like the back of a sleeve, grouped by side (and by LP
   for multi-disc sets, each under an "LP 1" rule with that disc as a small
   record in its pressing colour; sides keep their own letters, so the second
@@ -277,8 +279,8 @@ hero (`CoverHero` + `BoxHeroArt`) with the full text column.
   the sides share one two-column grid, each under its own name, so none sits
   alone in a half-empty row. Scrobbling is whole-album only, from the hero.
   Section-header rows render as kickers. Each side (`TracklistSide`) is
-  headed by its letter, large in the page accent, with the running time and
-  track count opposite, over a rule in the accent. Each row is position,
+  headed by a compact amber letter with the running time and
+  track count opposite, above a fine rule. Each row is position,
   title, dot leaders and time, and tints on hover. The running time comes from
   `sideRuntime()` in `src/lib/tracklistRows.ts`: headings are skipped and a
   suite counts once, by its movements when they're timed. Styles are the
@@ -289,6 +291,9 @@ hero (`CoverHero` + `BoxHeroArt`) with the full text column.
   one (`trackArtistPage()`, from
   [compilations.json](../data/schemas.md#compilationsjson), loaded only for
   compilations).
+- **About this record** — the description uses a cream paper insert,
+  serif type and a drop cap. `ExpandableBody` collapses the notes to 460px
+  when the copy exceeds that height by at least 280px.
 - **Listen** — `MusicPlayerSection`: YouTube (the default when there are videos), Apple Music and Spotify tabs.
   The release's YouTube videos live in the YouTube tab (`AlbumTv`, a mini
   russ.fm/tv on the site-wide TV player, always, built from the release's links when `tv.json` lacks the record), not
@@ -340,7 +345,7 @@ first record company arced over the top (each Discogs label once, without its
 the spindle hole (the title over up to three lines, `titleLines()`), the
 other facts below it, and the Format line arced under the bottom. A line that
 would run over the label's edge is squeezed with `textLength`, never cut. The
-SVG is `aria-hidden` (`describe={false}`): under it a visible list
+SVG is `aria-hidden` (`describe={false}`). Above it a visible list
 (`allDetails`) carries every detail the page holds, since the label fits five
 facts and the hero's pressing line keeps to format, label, year and the added
 date. In order: Label (all of them), Format (name and colours), Discs, Sides,
@@ -501,30 +506,19 @@ artist pages.) The nav follows it via `usePageFlood`, and the sleeve's dark
   colour, faded into a flood of the photo's colour, with the name, stat
   chips and service pills beside it. Before 2026-10-25 it was a greyscale
   print in the sleeve's flood.)
-- **Biography** — its own full-width section under the band and above the
-  discography (the Various Artists page's one-line biography too), with no
-  visible heading (it is kept for screen readers). Set as liner notes like the
-  album's About text (`LinerNotes wide`, `src/components/player/LinerNotes.tsx`):
-  the first paragraph large across the page, the rest in as many columns as
-  it can fill: under about 700 characters it spans the full width a size
-  larger, with no columns; otherwise two from
-  `lg`, and three from `xl` past about 1,300. It uses the longer of `biography`
-  and Last.fm's full `services.lastfm.bio_content` (tags and the "Read more on
-  Last.fm" / licence tail stripped). "Read more" (`ExpandableBody`) only
-  appears on a really long one: it collapses to 520px only if the copy runs
-  300px or more past that.
-- **Discography** — `RecordTile`s on the page ground with a two-way
-  toggle in the section heading (hidden when the artist has one record):
-  - **Recently added** (default) — one grid, newest additions first, each
-    tile showing the date added.
-  - **By year** — grouped by decade of original release, oldest first,
-    with a decade label and record count beside each group (sticky on
-    desktop); tiles show the original year, "Undated" groups last.
-  "Box set" is appended to the tile meta where it applies. Tiles show the
-  release artist only when it differs from the page's artist (joint
-  releases, band-member credits). Years come from `originalYear()`, never
-  `date_release_year`, which is often a reissue date. The flood always
-  uses the last three additions, whichever order is showing.
+- **On the shelf** — `ArtistShelf` starts with the newest additions. **Released**
+  orders by original year and groups by decade, with undated records last.
+  The artist's header always uses the newest additions.
+- **Multiple copies** — `src/lib/recordCopies.ts` matches the credited artist
+  URI and name, trimmed case-insensitive title and `originalYear()`. This is
+  an approximation because the index has no master ID. Box sets, box members
+  and undated records keep individual entries. The latest copy represents the
+  group. **All copies** shows every release separately. Opening a group
+  loads the individual pressing years from cached release details.
+- **Biography** — a short introduction follows the shelf, or sits alongside
+  one or two titles on desktop. **Read biography** opens the longer of
+  `biography` and `services.lastfm.bio_content`, with markup and attribution
+  tails stripped. Various Artists retains its compilation shelves.
 - **Similar artists** — in-collection artists from
   `services.lastfm.similar_artists[]` first, then genre-overlap candidates,
   shown as `ArtistCard`s.
@@ -669,7 +663,7 @@ built by `pnpm run generate-stats`. See
 
 | Route | Component | Purpose |
 |-------|-----------|---------|
-| `/browse` | `BrowseIndexPage` | Four large `FacetCard`s (genres, labels, decades, countries), each in the colour of a vivid record from its biggest value, with the distinct count and the top value, then a full-width Coloured vinyl card |
+| `/browse` | `BrowseIndexPage` | Sleeves stand behind coloured dividers. Genres, labels, decades and countries link to their three most common values. The coloured vinyl bin links to individual releases. |
 | `/coloured-vinyl` | `ColouredVinylPage` | Every coloured pressing as a still record; see below |
 | `/labels` | `FacetListPage facetKey="label"` | Every label with its record count |
 | `/label/:slug` | `FacetDetailPage facetKey="label"` | Records on one label |

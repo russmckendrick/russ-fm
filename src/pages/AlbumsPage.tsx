@@ -236,8 +236,8 @@ export function AlbumsPage() {
         </FloodBand>
       )}
 
-      <div className="mx-auto w-full max-w-[1640px] px-5 pb-10 pt-8 md:px-10 lg:px-14 lg:pt-10">
-        <div className="flex flex-col gap-4">
+      <div className="mx-auto w-full max-w-[1640px] px-5 pb-10 pt-7 md:px-10 lg:px-14">
+        <div className="album-filters flex flex-col gap-4">
           <div className="flex flex-wrap items-center gap-3">
             <div role="group" aria-label="Sort" className="flex flex-wrap gap-1 rounded-[28px] bg-[color:var(--ground-2)] p-1">
               {SORTS.map(s => (
@@ -319,7 +319,7 @@ export function AlbumsPage() {
           ) : colourMode ? (
             <ColourWall albums={visible} colours={colours} />
           ) : (
-            <div className="grid grid-cols-2 gap-x-5 gap-y-9 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 lg:gap-x-7 xl:grid-cols-6">
+            <div className="album-shelves grid grid-cols-2 gap-y-9 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
               {tiles.map((a, i) => {
                 const run = albumRunOf(a, sort);
                 const newRun = run && (i === 0 || albumRunOf(tiles[i - 1], sort)?.key !== run.key);

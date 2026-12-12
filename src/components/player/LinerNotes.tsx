@@ -18,7 +18,7 @@ export function LinerNotes({ text, wide = false }: { text: string; wide?: boolea
   const columns = length < 700 ? 1 : wide && length >= 1300 ? 3 : 2;
   return (
     <div className="flex flex-col gap-7">
-      <p className={cn('m-0 text-[20px] font-medium leading-[1.45] text-[color:var(--cream)] md:text-[24px]', wide && 'xl:text-[28px] xl:leading-[1.4]')}>{lede}</p>
+      <p className={cn('liner-lead m-0 text-[20px] font-medium leading-[1.45] text-[color:var(--cream)] md:text-[24px]', wide && 'xl:text-[28px] xl:leading-[1.4]')}>{lede}</p>
       {rest.length > 0 && (
         <div
           className={cn(

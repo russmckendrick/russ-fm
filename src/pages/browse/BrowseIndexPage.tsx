@@ -1,5 +1,9 @@
-import { useMemo } from 'react';
-import { BrowseHeader, FacetCard } from '@/components/browse/BrowseHeader';
+import { useMemo, type CSSProperties } from 'react';
+import { ArrowUpRight } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { getAlbumImageFromData } from '@/lib/image-utils';
+import type { Album } from '@/types/album';
+import { BrowseHeader } from '@/components/browse/BrowseHeader';
 import { SleeveRoom, type RoomSleeve } from '@/components/browse/SleeveRoom';
 import { byDateAddedDesc, floodForUri, pickSleeves, summariseFacet } from '@/components/browse/facetSleeves';
 import { EditorialEmpty, EditorialSkeleton, PageContainer } from '@/components/layout';
@@ -8,9 +12,9 @@ import { useMetaTags } from '@/hooks/useMetaTags';
 import { useAlbumColorMap } from '@/hooks/useAlbumColors';
 import { appConfig } from '@/config/app.config';
 import { excludeBoxsetMembers } from '@/lib/boxsets';
-import type { FacetKey } from '@/lib/browseFacets';
+import { FACETS, slugify, type FacetKey } from '@/lib/browseFacets';
 import { useCollection } from '@/lib/collection';
-import { FloodBand, useRecordsFlood } from '@/components/player';
+import { FloodBand, Sleeve, useRecordsFlood } from '@/components/player';
 
 const SECTIONS: Array<{ key: FacetKey; to: string; title: string; noun: [string, string] }> = [
   { key: 'genre', to: '/genres', title: 'Genres', noun: ['genre', 'genres'] },
@@ -33,16 +37,24 @@ export function BrowseIndexPage() {
   const colorMap = useAlbumColorMap();
   const albums = useMemo(() => [...excludeBoxsetMembers(raw)].sort(byDateAddedDesc), [raw]);
 
-  const cards = useMemo(
-    () => SECTIONS.map(section => ({ ...section, ...summariseFacet(section.key, albums, colorMap) })),
-    [albums, colorMap],
-  );
+  const cards = useMemo(() => SECTIONS.map(section => {
+    const summary = summariseFacet(section.key, albums, colorMap);
+    const links = [...summary.groups]
+      .sort(([, a], [, b]) => b.length - a.length)
+      .slice(0, 3)
+      .map(([name, list]) => ({
+        label: name,
+        to: `/${FACETS[section.key].singular}/${slugify(name)}`,
+        count: list.length,
+      }));
+    return { ...section, ...summary, links };
+  }), [albums, colorMap]);
 
   // Coloured pressings are not a facet, so their card is built from the records that carry `vinyl_colours`.
   const coloured = useMemo(() => {
     const list = albums.filter(a => a.vinyl_colours?.length);
     const fan = pickSleeves(list, colorMap);
-    return { count: list.length, fan, flood: floodForUri(fan[0]?.uri_release, colorMap) };
+    return { list, fan };
   }, [albums, colorMap]);
 
   // The header band and page ground take the cards' lead sleeves.
@@ -73,6 +85,34 @@ export function BrowseIndexPage() {
     );
   }
 
+  // Deal different records to neighbouring bins where the collection allows.
+  const used = new Set<string>();
+  function sleeves(list: Album[]) {
+    const picked: Album[] = [];
+    for (const album of list) {
+      if (used.has(album.uri_release)) continue;
+      picked.push(album);
+      used.add(album.uri_release);
+      if (picked.length === 3) break;
+    }
+    return picked.length ? picked : list.slice(0, 1);
+  }
+  const bins = cards.filter(card => card.distinct).map(card => ({
+    ...card,
+    covers: sleeves(card.topAlbums),
+    caption: `${card.distinct.toLocaleString('en-GB')} ${card.noun[card.distinct === 1 ? 0 : 1]}`,
+  }));
+  const colouredCovers = sleeves(coloured.list);
+  const vinyl = {
+    key: 'coloured', title: 'Coloured vinyl', to: '/coloured-vinyl',
+    caption: `${coloured.list.length.toLocaleString('en-GB')} ${coloured.list.length === 1 ? 'record' : 'records'}`,
+    covers: colouredCovers,
+    links: colouredCovers.map(a => ({
+      label: a.vinyl_colours?.join(' / ') || a.release_name,
+      to: a.uri_release, count: null, title: `${a.release_name} by ${a.release_artist}`,
+    })),
+  };
+
   return (
     <>
       <SleeveRoom room="browse" tint={flood?.top ?? 'transparent'} sleeves={stall} topShade />
@@ -81,40 +121,41 @@ export function BrowseIndexPage() {
       </FloodBand>
 
       <PageContainer>
-        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-6">
-          {cards.map(card => (
-            <li key={card.key} className="min-w-0">
-              <FacetCard
-                to={card.to}
-                title={card.title}
-                size="lg"
-                flood={card.flood}
-                albums={card.fan}
-                meta={
-                  <>
-                    {card.distinct.toLocaleString()} {card.noun[card.distinct === 1 ? 0 : 1]}
-                    {card.topName && (
-                      <>
-                        {' · '}most: {card.topName} ({card.topCount.toLocaleString()})
-                      </>
-                    )}
-                  </>
-                }
-              />
-            </li>
-          ))}
-          {coloured.count > 0 && (
-            <li className="min-w-0 sm:col-span-2">
-              <FacetCard
-                to="/coloured-vinyl"
-                title="Coloured vinyl"
-                size="lg"
-                flood={coloured.flood}
-                albums={coloured.fan}
-                meta={`${coloured.count.toLocaleString()} ${coloured.count === 1 ? 'record' : 'records'} · clear, splatter, marbled and more`}
-              />
-            </li>
-          )}
+        <ul className="browse-bins">
+          {[...bins, ...(colouredCovers.length ? [vinyl] : [])].map(bin => {
+            const tone = floodForUri(bin.covers[0]?.uri_release, colorMap);
+            return (
+              <li key={bin.key} className="min-w-0" style={{ '--bin': tone.flood, '--bin-ink': tone.ink } as CSSProperties}>
+                <Link to={bin.to} className="browse-bin">
+                  <div className="browse-covers">
+                    {bin.covers.map(a => (
+                      <Sleeve key={a.uri_release} src={getAlbumImageFromData(a.uri_release, 'medium')} alt="" className="aspect-square" />
+                    ))}
+                  </div>
+                  <div className="browse-divider">
+                    <h2 className="t-cond">{bin.title}</h2>
+                    <span className="t-mono mt-1 block text-[11px] uppercase">{bin.caption}</span>
+                    <ArrowUpRight size={19} aria-hidden />
+                  </div>
+                </Link>
+                <div className="mt-5">
+                  {bin.links.map(link => (
+                    <Link key={link.to} to={link.to} className="browse-shortcut" title={'title' in link ? link.title : undefined}>
+                      <span className="truncate font-semibold">{link.label}</span>
+                      {link.count === null ? (
+                        <>
+                          <span className="sr-only">{link.title}</span>
+                          <ArrowUpRight className="shrink-0" size={16} aria-hidden />
+                        </>
+                      ) : (
+                        <span className="t-mono text-[12px] text-[color:var(--cream-dim)]">{link.count.toLocaleString('en-GB')}</span>
+                      )}
+                    </Link>
+                  ))}
+                </div>
+              </li>
+            );
+          })}
         </ul>
       </PageContainer>
     </>

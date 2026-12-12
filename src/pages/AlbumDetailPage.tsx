@@ -23,7 +23,9 @@ import { useAlbumColors, useAlbumColorMap, useAlbumSwatches } from '@/hooks/useA
 import { floodFor } from '@/lib/sleeveColour';
 import { originalYear } from '@/lib/releaseYear';
 import { appConfig } from '@/config/app.config';
-import type { Album as CollectionAlbum, AlbumMember, BoxsetContent, BoxsetLink } from '@/types/album';
+import type { Album } from '@/types/album';
+import { copiesOf } from '@/lib/recordCopies';
+import { RecordCopies } from '@/components/player/RecordShelf';
 import { buildSpotifyTrackIndex, normaliseTrackTitle } from '@/lib/trackMatching';
 import { threadFromAlbum } from '@/lib/explore/links';
 import { AFTER_HERO, CoverHero, FitTitle, PillLink, RecordTile, SectionHeading, Vinyl, usePageFlood } from '@/components/player';
@@ -41,43 +43,6 @@ import { isHeadingRow, isSuiteRow, sideRuntime, sidingPosition, vinylSide } from
 import { CompilationFaces } from '@/components/various/CompilationFaces';
 import { useCompilations } from '@/components/various/useCompilations';
 import { VARIOUS_NAME, isCompilation, isVarious, linkedArtists, trackArtistPage } from '@/lib/compilations';
-
-interface Album {
-  release_name: string;
-  release_artist: string;
-  artists?: Array<{
-    name: string;
-    uri_artist: string;
-    json_detailed_artist: string;
-    images_uri_artist: {
-      'hi-res': string;
-      medium: string;
-    };
-  }>;
-  members?: AlbumMember[];
-  genre_names: string[];
-  styles?: string[];
-  uri_release: string;
-  uri_artist: string;
-  date_added: string;
-  date_release_year: string;
-  year_original?: number | null;
-  json_detailed_release: string;
-  json_detailed_artist: string;
-  images_uri_release: {
-    'hi-res': string;
-    medium: string;
-  };
-  images_uri_artist: {
-    'hi-res': string;
-    medium: string;
-  };
-  format_primary?: string | null;
-  vinyl_colours?: string[];
-  labels?: string[];
-  boxset?: BoxsetLink | null;
-  boxset_contents?: BoxsetContent[];
-}
 
 interface Track {
   track_number: number;
@@ -319,11 +284,11 @@ function buildAlbumJsonLd({
 export function AlbumDetailPage() {
   const { albumPath } = useParams<{ albumPath: string }>();
   const navigate = useNavigate();
-  const { albums: rawCollection, loading } = useCollection();
-  const collection = rawCollection as unknown as Album[];
+  const { albums: collection, loading } = useCollection();
   const album = useMemo(() => findAlbum(collection, albumPath), [collection, albumPath]);
   const [detail, setDetail] = useState<{ path: string; data: DetailedAlbum } | null>(null);
   const detailedAlbum = detail && detail.path === albumPath ? detail.data : null;
+  const copies = useMemo(() => album ? copiesOf(album, collection) : [], [album, collection]);
   const similarAlbums = useMemo(() => (album ? findSimilarAlbums(collection, album) : []), [collection, album]);
   // A compilation's track artists, linked to their pages (compilations.json).
   const compilations = useCompilations(!!album && isCompilation(album));
@@ -386,7 +351,7 @@ export function AlbumDetailPage() {
         if (/^\d+$/.test(albumPath)) {
           try {
             // Load collection to find the album with this Discogs ID
-            const collection = await loadCollection() as unknown as Album[];
+            const collection = await loadCollection();
 
             // Find album by Discogs ID
             const foundAlbum = collection.find((candidate) => {
@@ -917,7 +882,7 @@ export function AlbumDetailPage() {
       );
     });
   const formatName = (inherited.length ? 'Vinyl' : null) ?? detailedAlbum?.formats?.[0] ?? album.format_primary ?? 'Record';
-  const addedPage = album.boxset ? null : albumsPageOf(rawCollection, album.uri_release);
+  const addedPage = album.boxset ? null : albumsPageOf(collection, album.uri_release);
   const origYear = originalYear(album);
   const detailRows: Array<[string, React.ReactNode]> = [
     // Each Discogs label once (catalogue entries repeat them), shown without its
@@ -1224,7 +1189,7 @@ export function AlbumDetailPage() {
         roomHero
       )}
 
-      <div className={cn('mx-auto w-full max-w-[1640px] px-5 md:px-10 lg:px-14', isBox ? AFTER_HERO : 'pt-16 lg:pt-24')} style={{ color: 'var(--cream)' }}>
+      <div className={cn('mx-auto w-full max-w-[1640px] px-5 md:px-10 lg:px-14', isBox ? AFTER_HERO : 'pt-10 lg:pt-14')} style={{ color: 'var(--cream)' }}>
         {isBox && (
           <div className="mb-20">
             <BoxContents
@@ -1244,19 +1209,10 @@ export function AlbumDetailPage() {
             main copy to half the width. Below xl the aside sits under the main
             column and flows into two balanced columns from md. */}
         <div className="grid gap-16 xl:grid-cols-[minmax(0,1fr)_340px] xl:gap-20">
-          <div className="flex min-w-0 flex-col gap-20">
-            {description && (
-              <section className="flex flex-col gap-6">
-                {/* The lede opens the section; the heading is kept for screen readers and the outline only. */}
-                <h2 className="sr-only">{isBox ? 'About this box set' : 'About this record'}</h2>
-                <ExpandableBody fade={flood.ground} collapsedMaxHeight={460} spare={280}>
-                  <LinerNotes text={description} />
-                </ExpandableBody>
-              </section>
-            )}
-
+          <div className="flex min-w-0 flex-col gap-9">
+            <RecordCopies copies={copies} current={album.uri_release} />
             {!isBox && sides && tracks.length > 0 && (
-              <section id="tracklist" className="flex scroll-mt-28 flex-col gap-8">
+              <section id="tracklist" className="flex scroll-mt-28 flex-col gap-6">
                 <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
                   <h2 className="t-disp m-0 text-[34px] md:text-[48px]">Tracklist</h2>
                   <span className="t-mono text-[13px] text-[color:var(--cream-dim)]">
@@ -1265,7 +1221,7 @@ export function AlbumDetailPage() {
                 </div>
                 <Tracklist
                   grouping={sides}
-                  accent={accent}
+                  accent="#f8be81"
                   discColour={flood.flood}
                   looks={looks}
                   spotifyIndex={spotifyTrackIndex}
@@ -1275,11 +1231,20 @@ export function AlbumDetailPage() {
               </section>
             )}
 
+            {description && (
+              <section className="sleeve-notes">
+                <h2 className="t-kicker mb-6">{isBox ? 'About this box set' : 'About this record'}</h2>
+                <ExpandableBody fade="var(--notes-paper)" collapsedMaxHeight={460} spare={280}>
+                  <LinerNotes text={description} />
+                </ExpandableBody>
+              </section>
+            )}
+
             {hasListen && detailedAlbum && (
               <section className="flex flex-col gap-6">
                 <h2 className="t-disp m-0 text-[34px] md:text-[48px]">Listen</h2>
                 <div className="rounded-[18px] bg-[rgba(0,0,0,.28)] p-4 md:p-6">
-                  <MusicPlayerSection album={detailedAlbum} tvAlbum={album as unknown as CollectionAlbum} />
+                  <MusicPlayerSection album={detailedAlbum} tvAlbum={album} />
                 </div>
               </section>
             )}
@@ -1317,6 +1282,14 @@ export function AlbumDetailPage() {
           <aside className="flex flex-col gap-10 md:block md:columns-2 md:gap-12 md:[&>*]:mb-10 md:[&>*]:break-inside-avoid xl:flex xl:columns-auto xl:[&>*]:mb-0 xl:sticky xl:top-28 xl:self-start">
             <section>
               <h3 className="t-kicker m-0 mb-4 text-[color:var(--cream-dim)]">Release details</h3>
+              <dl className="m-0 mb-7 tabular-nums">
+                {allDetails.map(([k, v]) => (
+                  <div key={k} className="flex items-baseline justify-between gap-6 border-t py-2.5" style={{ borderColor: 'var(--cream-rule)' }}>
+                    <dt className="t-kicker shrink-0 text-[11px] text-[color:var(--cream-dim)]">{k}</dt>
+                    <dd className="m-0 min-w-0 text-right text-[14px] [overflow-wrap:anywhere]">{v}</dd>
+                  </div>
+                ))}
+              </dl>
               {/* Printed on a centre label: the record company over the top, the format under it. */}
               <ReleaseLabel
                 labels={detailedAlbum?.labels ?? []}
@@ -1329,14 +1302,6 @@ export function AlbumDetailPage() {
                 look={lookAt(looks, 0)}
                 describe={false}
               />
-              <dl className="m-0 mt-6">
-                {allDetails.map(([k, v]) => (
-                  <div key={k} className="flex items-baseline justify-between gap-6 border-t py-2.5" style={{ borderColor: 'var(--cream-rule)' }}>
-                    <dt className="t-kicker shrink-0 text-[11px] text-[color:var(--cream-dim)]">{k}</dt>
-                    <dd className="m-0 text-right text-[14px]">{v}</dd>
-                  </div>
-                ))}
-              </dl>
             </section>
 
             {(detailedAlbum?.services?.spotify?.external_ids?.upc || detailedAlbum?.discogs_id || detailedAlbum?.spotify_id) && (
@@ -1449,7 +1414,7 @@ const albumsBySlug = new WeakMap<Album[], Map<string, Album>>();
 
 /** Up to ten records that share genres with this one, excluding the same artist. */
 function findSimilarAlbums(collection: Album[], album: Album): Album[] {
-  const explorer = getGenreExplorer(collection as unknown as CollectionAlbum[]);
+  const explorer = getGenreExplorer(collection);
   const slug = getAlbumSlug(album.uri_release);
   const explorerAlbum = explorer.allGenre.albums.find(candidate => candidate.slug === slug);
   if (!explorerAlbum) return [];
@@ -1490,7 +1455,7 @@ function pressingDate(detail: { released?: string; year?: number } | null, origi
 const addedOrder = new WeakMap<object, Map<string, number>>();
 
 /** The /albums page (default sort, no filters) that lists the record, or null. */
-function albumsPageOf(collection: CollectionAlbum[], uri: string): number | null {
+function albumsPageOf(collection: Album[], uri: string): number | null {
   let order = addedOrder.get(collection);
   if (!order) {
     const listed = [...excludeBoxsetMembers(collection)].sort((a, b) => new Date(b.date_added).getTime() - new Date(a.date_added).getTime());
@@ -1702,7 +1667,7 @@ function TracklistSide({
         <div className="tl-side">
           <h4 className="m-0 flex items-baseline gap-3">
             {word && <span className="t-kicker text-[12px] text-[color:var(--cream-dim)]">{word}</span>}
-            <span className="t-disp text-[52px] leading-[0.8] md:text-[64px]" style={{ color: accent }}>{letter}</span>
+            <span className="t-disp text-[36px] leading-[0.8]" style={{ color: accent }}>{letter}</span>
           </h4>
           <span className="flex items-baseline gap-2.5">
             {totalMs > 0 && <span className="t-dispn text-[22px] tabular-nums md:text-[26px]">{sideTime(totalMs)}</span>}
@@ -1734,7 +1699,7 @@ function TracklistSide({
           return (
             <li key={i} className="tl-track text-[16px] md:text-[17px]">
               <span className="tl-pos t-mono text-[12px] font-bold">{track.position || track.track_number || i + 1}</span>
-              <span className="min-w-0 font-semibold">
+              <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">
                 {spotifyId ? (
                   <a href={`https://open.spotify.com/track/${spotifyId}`} target="_blank" rel="noopener noreferrer" className="underline-offset-4 hover:underline" title="Open on Spotify">
                     {track.name}

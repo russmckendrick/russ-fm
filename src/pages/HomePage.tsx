@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Shuffle, SkipBack, SkipForward } from 'lucide-react';
+import { ArrowRight, ChevronLeft, ChevronRight, Shuffle, SkipBack, SkipForward } from 'lucide-react';
 import { appConfig } from '@/config/app.config';
 import { loadDetailJson, useCollection } from '@/lib/collection';
 import { discLooks } from '@/lib/vinylLook';
@@ -18,12 +18,12 @@ import { cn } from '@/lib/utils';
 import type { Album } from '@/types/album';
 import type { StatsHolder } from '@/types/stats';
 import {
-  AFTER_HERO,
   FitTitle,
   RecordTile,
   SectionHeading,
   usePageFlood,
 } from '@/components/player';
+import { RecordShelf } from '@/components/player/RecordShelf';
 import { ReleaseRoom, type RoomRecord } from '@/components/album/ReleaseRoom';
 import { ARM_MOVE_MS } from '@/components/album/RoomArm';
 import { releaseRoomFor } from '@/lib/releaseRooms';
@@ -57,8 +57,8 @@ export function HomePage() {
   return (
     <>
       <Hero featured={featured} colours={colours} />
-      <div className={cn('mx-auto flex w-full max-w-[1640px] flex-col gap-20 px-5 pb-10 md:px-10 lg:gap-24 lg:px-14', AFTER_HERO, 'pt-16')}>
-        <LatestAdditions recent={recent} colours={colours} />
+      <div className="shelf-page mx-auto flex w-full max-w-[1640px] flex-col px-5 pb-10 md:px-10 lg:px-14">
+        <LatestAdditions recent={recent} />
         <MostCollected albums={albums} colours={colours} />
         <Genres albums={albums} colours={colours} />
         <Facts />
@@ -254,37 +254,32 @@ function Hero({ featured, colours }: { featured: Album[]; colours: Record<string
 
 /* ---------------------------------------------------- Latest additions -- */
 
-function LatestAdditions({ recent, colours }: { recent: Album[]; colours: Record<string, AlbumColorPalette> | null }) {
-  const year = new Date().getFullYear();
-  const thisYear = recent.filter(a => a.date_added?.startsWith(String(year))).length;
-  const shown = recent.slice(0, appConfig.homepage.recentlyAdded.displayCount);
-  // Two copies of one record in the row (a second pressing) say which is which:
-  // the pressing's colour takes the format's place, so they don't read as a repeat.
-  const copyKey = (a: Album) => `${a.release_artist}|${a.release_name}`.toLowerCase();
-  const copies = new Map<string, number>();
-  for (const a of shown) copies.set(copyKey(a), (copies.get(copyKey(a)) ?? 0) + 1);
-  const pressing = (a: Album) => ((copies.get(copyKey(a)) ?? 0) > 1 ? (a.vinyl_colours?.[0] ?? 'Black') : a.format_primary);
+function LatestAdditions({ recent }: { recent: Album[] }) {
+  const [start, setStart] = useState(0);
+  const records = recent.slice(0, appConfig.homepage.recentlyAdded.displayCount);
+  const step = 5;
+  const shown = records.slice(start, start + step);
+  if (!shown.length) return null;
   return (
     <section>
-      <SectionHeading
-        title="Latest additions"
-        note={thisYear ? `${thisYear} added in ${year}` : undefined}
-        link={{ to: '/albums/1', label: 'All albums' }}
-      />
-      {/* Tall top padding so the discs a tile pops out on hover are not
-          clipped by the scroller, pulled back up under the heading (which
-          stays clickable through it) so the row sits where it did. */}
-      <div className="shelf-scroll pointer-events-none relative -mx-5 -mt-32 scroll-px-5 gap-6 px-5 pb-4 pt-40 [&>*]:pointer-events-auto md:-mx-10 md:scroll-px-10 md:px-10 lg:-mx-14 lg:scroll-px-14 lg:gap-7 lg:px-14">
-        {shown.map(album => (
-          <RecordTile
-            key={album.uri_release}
-            album={album}
-            palette={colours?.[album.uri_release]}
-            meta={`${formatShort(album.date_added)}${pressing(album) ? ` · ${pressing(album)}` : ''}`}
-            className="w-[168px] shrink-0 md:w-[208px]"
-            variant="flood"
-          />
-        ))}
+      <div className="shelf-heading">
+        <h2 className="t-disp">Latest additions</h2>
+        <Link to="/albums/1" className="inline-flex items-center gap-2 font-bold hover:underline">
+          All albums <ArrowRight size={16} aria-hidden />
+        </Link>
+        {records.length > step && (
+          <div className="flex gap-2">
+            <button type="button" aria-label="Newer additions" disabled={!start} onClick={() => setStart(start - step)}>
+              <ChevronLeft aria-hidden />
+            </button>
+            <button type="button" aria-label="Older additions" disabled={start + step >= records.length} onClick={() => setStart(start + step)}>
+              <ChevronRight aria-hidden />
+            </button>
+          </div>
+        )}
+      </div>
+      <div aria-live="polite">
+        <RecordShelf groups={shown.map(album => [album])} stickers />
       </div>
     </section>
   );
