@@ -22,6 +22,20 @@ async function inspect(file, aspect) {
   return { file, solid: 4 * solid / pixels.length, green };
 }
 
+// The tabletop matte bisects the prog-art lava lamp and the shelves plant.
+// Keep the original left quarter down to the solid cabinet. The strip above
+// the sleeve from x=384 to 420 stays clear of both props even at full pan.
+function keepTabletopProps(matte, width) {
+  const fixedWidth = 384, fadeWidth = 36, cabinetY = 768;
+  for (let y = 0; y < cabinetY; y++) {
+    for (let x = 0; x < fixedWidth + fadeWidth; x++) {
+      const alphaIndex = (y * width + x) * 4 + 3;
+      const opacity = Math.max(0, x - fixedWidth) / fadeWidth;
+      matte[alphaIndex] = Math.round(matte[alphaIndex] * opacity);
+    }
+  }
+}
+
 for (const room of rooms) {
   const base = `public/${room}-medium.webp`;
   const { width, height } = await sharp(base).metadata();
@@ -48,6 +62,10 @@ for (const room of rooms) {
     matte[i * 4 + 3] = original[i] === 255 ? 255 - foreground[i] : 0;
   }
   if (!holes || missing / holes > 0.04) throw new Error(`Foreground misaligned for ${room} (${missing}/${holes})`);
+
+  if (room === 'release-rooms/prog-art' || room === 'release-rooms/shelves') {
+    keepTabletopProps(matte, w);
+  }
 
   const dest = join('public/header-depth', room);
   await mkdir(dest, { recursive: true });

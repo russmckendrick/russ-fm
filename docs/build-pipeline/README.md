@@ -272,6 +272,7 @@ dist/
 ├── compilations.json    # who plays on the "Various" records, written by the scrapper
 ├── tv-rooms/            # /tv room photos (site assets, not R2)
 ├── release-rooms/       # album and home listening rooms (site assets, not R2)
+├── header-depth/        # moving header layers and foreground masks
 ├── artist-walls/        # artist poster walls (site assets, not R2)
 ├── sitemap.xml
 ├── album-colors.json
@@ -291,6 +292,10 @@ dist/
 └── og-images/
     └── {slug}.png
 ```
+
+The build copies `public/header-depth/` as supplied. When changing a room
+mask, [regenerate its layers](../frontend/index-headers.md#processing-a-decomposition)
+and include the changed WebPs with the converter update.
 
 ## Environment Variables
 

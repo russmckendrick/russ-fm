@@ -15,6 +15,16 @@ const sources = {
 };
 
 describe('separated header artwork', () => {
+  // In 1536px mask coordinates, cover the props above and below the tabletop.
+  it.each([
+    { room: 'prog-art', prop: 'lava lamp', bounds: { left: 48, top: 160, width: 136, height: 452 } },
+    { room: 'shelves', prop: 'plant and pot', bounds: { left: 88, top: 48, width: 292, height: 492 } },
+  ])('keeps the entire $prop on the $room foreground', async ({ room, bounds }) => {
+    const mask = sharp('public' + getHeaderDepthUrl('release-rooms', room, 'mask'));
+    const alpha = await mask.extract(bounds).extractChannel('alpha').raw().toBuffer();
+    expect(alpha.every(value => value === 0)).toBe(true);
+  });
+
   for (const family of Object.keys(sources) as HeaderFamily[]) {
     it(`includes every photo in ${family}`, () => {
       expect([...depth[family]].sort()).toEqual([...sources[family].ids].sort());

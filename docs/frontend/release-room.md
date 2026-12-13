@@ -6,10 +6,12 @@ turntable, the room tinted with the sleeve's flood, and the credit on a
 glass band over the bottom of the photo. Box sets keep the cover hero (`CoverHero` + `BoxHeroArt`).
 
 The [header motion](./index-headers.md#header-motion) keeps the sleeve,
-vinyl and 3D arm together. In all fifteen rooms, the background and props
-behind the turntable move independently of the foreground. The scrobble canvas
-uses the same transform to keep its origin on the spindle. Box sets move
-the cover and its fan together. The glass band and controls stay in place.
+vinyl and 3D arm together. In all fifteen rooms, the background moves
+independently of the foreground. The `prog-art` lava lamp and the `shelves`
+plant move with the cabinet so their bases stay aligned as the room pans.
+The scrobble canvas follows the turntable to keep its origin on the spindle.
+Box sets move the cover and its fan together. The glass band and controls
+stay in place.
 
 ## How it is drawn
 

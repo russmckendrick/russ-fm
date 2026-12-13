@@ -196,3 +196,10 @@ The converter writes two 1920px-wide WebPs and a lossless 1536px-wide
 inverse foreground mask. It also excludes the keyed openings using the
 existing medium photo. Rerun this step after replacing a source photo.
 The site needs no FAL connection at runtime.
+
+Check objects that cross the back edge of a table at wide screen sizes.
+The `prog-art` lava lamp and `shelves` plant extend below that edge, so
+the converter keeps the left side of each original listening room visible
+and fades into the moving background on the clear wall above the sleeve.
+If either photo changes, recheck the fade at both ends of the pan and
+update the prop bounds in `src/lib/__tests__/indexHeaders.test.ts`.
