@@ -55,7 +55,11 @@ Stop it with `Ctrl-C`.
   name, and `collection --resume` (with a dry run).
 - **Boxsets** (`/boxsets`): box releases with album section headers, split into Unprocessed,
   Processed and Single release, as in the TUI. Discover albums runs
-  `release --boxset <id> --save` (Refetch adds `--force-refresh`).
+  `release --boxset <id> --save` (Refetch adds `--force-refresh`). The box, artist
+  listing and album searches all use the [Discogs personal token](../api-integrations/discogs.md#authentication).
+  Jobs logs quota waits automatically. If discovery fails with an access error, check
+  **Services** and the server's token, then retry **Discover albums**. **Refetch** only
+  refreshes the parent before discovery. See [boxset recovery](./cli-commands.md#boxset-discovery).
 - **Tools** (`/tools/<command>`): one form per CLI command, generated from clap (see below).
   The command line at the top takes any command as you'd type it
   (`artist "Talk Talk" --save`). **Site (pnpm)** runs the site's asset scripts.

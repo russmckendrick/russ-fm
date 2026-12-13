@@ -12,7 +12,7 @@ use crate::cli::{ImageSource, OutputFormat, ReleaseArgs};
 use crate::db::{boxset_section_headers, Db, ReleaseRecord};
 use crate::output::{images, release_to_value, to_pretty_sorted};
 use crate::sanitize::release_folder_name;
-use crate::services::Services;
+use crate::services::{http::ServiceError, Services};
 use crate::util::now_iso;
 use crate::Config;
 use tokio::sync::{mpsc::UnboundedSender, oneshot};
@@ -751,14 +751,14 @@ pub async fn discover_boxset(
     // stored record. Only (re)process the box when it's unknown, has no usable tracklist, or a
     // refetch was explicitly requested.
     let stored_box = db.get_release_by_discogs_id(box_id)?;
-    let box_rec = match stored_box {
+    let (box_rec, refreshed) = match stored_box {
         Some(rec) if !opts.force_refresh && !boxset_section_headers(&rec.tracklist).is_empty() => {
             sink.log(format!(
                 "Boxset already in the database: {} ({}) — searching for its albums. (--force-refresh refetches the box itself.)",
                 rec.title,
                 rec.year.unwrap_or(0)
             ));
-            rec
+            (rec, false)
         }
         _ => {
             sink.log(format!("Fetching & enriching boxset {box_id}..."));
@@ -774,7 +774,7 @@ pub async fn discover_boxset(
             for line in summary_lines(&rec, flags) {
                 sink.log(line);
             }
-            rec
+            (rec, true)
         }
     };
 
@@ -793,40 +793,24 @@ pub async fn discover_boxset(
     }
     sink.progress(0, total);
 
-    // Browse the artist's masters once and match titles locally — `/database/search`
-    // rejects personal access tokens, and an artist-scoped list is tighter anyway.
-    let artist_discogs_id = first_artist.and_then(|a| a.get("discogs_id")).and_then(|d| d.as_str()).map(String::from);
-    let artist_masters = match &artist_discogs_id {
-        Some(id) => match services.discogs.artist_masters(id).await {
-            Ok(m) => {
-                sink.log(format!("Loaded {} Discogs masters for {artist}.", m.len()));
-                m
-            }
-            Err(e) => {
-                sink.log(format!("Could not list Discogs masters for {artist} ({e}) — falling back to search."));
-                Vec::new()
-            }
-        },
-        None => Vec::new(),
-    };
-
-    let ctx = BoxsetContext { cfg, services, db, client, box_id, opts, picker, sink, artist: &artist, artist_masters: &artist_masters };
+    let artist_id = first_artist.and_then(|a| a.get("discogs_id")).and_then(|d| d.as_str());
+    let ctx = BoxsetContext { cfg, services, db, client, box_id, opts, picker, sink, artist: &artist };
     let mut linked = 0usize;
-    for (i, title) in titles.iter().enumerate() {
-        if link_boxset_album(&ctx, title).await? {
-            linked += 1;
-        }
-        sink.progress(i + 1, total);
-    }
+    let result = link_boxset_members(&ctx, artist_id, &titles, &mut linked).await;
 
-    let regenerated = if opts.save {
+    // Each successful member has already been saved. Publish those links even if a
+    // later request failed, then propagate the failure to the Jobs page.
+    let regenerated = if opts.save && (result.is_ok() || refreshed || linked > 0) {
         let n = crate::output::collection::regenerate(cfg, db)?;
         sink.log(format!("\nLinked {linked}/{total} albums to boxset {box_id}. Refreshed collection.json ({n} entries)."));
         Some(n)
     } else {
-        sink.log(format!("\nMatched {linked}/{total} albums (dry view — pass --save to write to the database, JSON and artwork)."));
+        if !opts.save {
+            sink.log(format!("\nMatched {linked}/{total} albums (dry view — pass --save to write to the database, JSON and artwork)."));
+        }
         None
     };
+    result.with_context(|| format!("Boxset {box_id} discovery failed after {linked}/{total} matches"))?;
     Ok(BoxsetDiscoveryOutcome { linked, total, regenerated })
 }
 
@@ -841,14 +825,62 @@ struct BoxsetContext<'a> {
     picker: &'a MatchPicker,
     sink: &'a ProgressSink<'a>,
     artist: &'a str,
-    artist_masters: &'a [Value],
+}
+
+async fn link_boxset_members(
+    ctx: &BoxsetContext<'_>,
+    artist_id: Option<&str>,
+    titles: &[String],
+    linked: &mut usize,
+) -> Result<()> {
+    let artist = ctx.artist;
+    let mut masters = Vec::new();
+    if let Some(id) = artist_id {
+        // A large catalogue can span dozens of pages. Keep all candidates on the
+        // final page, including different masters with the same title.
+        let complete = |rows: &[Value]| {
+            titles.iter().all(|title| rows.iter().any(|row| {
+                row.get("title").and_then(Value::as_str).is_some_and(|t| t.eq_ignore_ascii_case(title))
+            }))
+        };
+        match ctx.services.discogs.artist_masters_until(id, complete).await {
+            Ok(rows) => {
+                ctx.sink.log(format!("Loaded {} Discogs masters for {artist}.", rows.len()));
+                masters = rows;
+            }
+            Err(e @ (ServiceError::Auth(_) | ServiceError::RateLimited)) => {
+                return Err(e).with_context(|| format!("Could not list Discogs masters for {artist}"));
+            }
+            Err(e) => ctx.sink.log(format!("Could not list Discogs masters for {artist} ({e}) — falling back to search.")),
+        }
+    }
+
+    let mut failed = 0;
+    for (i, title) in titles.iter().enumerate() {
+        match link_boxset_album(ctx, &masters, title).await {
+            Ok(true) => *linked += 1,
+            Ok(false) => {}
+            Err(e) => {
+                ctx.sink.log(format!("  {title} failed — {e:#}"));
+                if matches!(e.downcast_ref::<ServiceError>(), Some(ServiceError::Auth(_) | ServiceError::RateLimited)) {
+                    return Err(e).with_context(|| format!("Discogs request failed for {title}"));
+                }
+                failed += 1;
+            }
+        }
+        ctx.sink.progress(i + 1, titles.len());
+    }
+    if failed > 0 {
+        bail!("Could not process {failed} album(s). See the job log for details.");
+    }
+    Ok(())
 }
 
 /// Match one section-header title against Discogs masters, let the user pick, and process the
 /// chosen master's main release as a member of the box. `Ok(true)` when a member was linked;
 /// `Ok(false)` when the title was skipped (every skip reason is logged).
-async fn link_boxset_album(ctx: &BoxsetContext<'_>, title: &str) -> Result<bool> {
-    let BoxsetContext { cfg, services, db, client, box_id, opts, picker, sink, artist, artist_masters } = *ctx;
+async fn link_boxset_album(ctx: &BoxsetContext<'_>, artist_masters: &[Value], title: &str) -> Result<bool> {
+    let BoxsetContext { cfg, services, db, client, box_id, opts, picker, sink, artist } = *ctx;
     let normalize = |s: &str| s.to_lowercase().trim().trim_end_matches(['.', ':', '-', ' ']).to_string();
     // Trailing punctuation in section headers ("Real To Real Cacophony.") hurts matching.
     let query = title.trim_end_matches(['.', ':', '-', ' ']);
@@ -867,13 +899,8 @@ async fn link_boxset_album(ctx: &BoxsetContext<'_>, title: &str) -> Result<bool>
         candidates = scored.into_iter().take(10).map(|(_, m)| m.clone()).collect();
     }
     if candidates.is_empty() {
-        match services.discogs.search_masters(artist, query, 10).await {
-            Ok(v) => candidates = v.get("results").and_then(|r| r.as_array()).cloned().unwrap_or_default(),
-            Err(e) => {
-                sink.log(format!("  {title}: no master matched and Discogs search failed ({e}) — skipping"));
-                return Ok(false);
-            }
-        }
+        let v = services.discogs.search_masters(artist, query, 10).await.context("Discogs search failed")?;
+        candidates = v.get("results").and_then(|r| r.as_array()).context("Discogs search returned no results field")?.clone();
     }
     if candidates.is_empty() {
         sink.log(format!("  {title}: no Discogs masters found — skipping"));
@@ -885,6 +912,7 @@ async fn link_boxset_album(ctx: &BoxsetContext<'_>, title: &str) -> Result<bool>
             vec![
                 r.get("title").and_then(|v| v.as_str()).unwrap_or("?").to_string(),
                 r.get("year").and_then(|v| v.as_str().map(String::from).or_else(|| v.as_i64().map(|y| y.to_string()))).unwrap_or_default(),
+                r.get("id").and_then(Value::as_u64).map(|id| id.to_string()).unwrap_or_default(),
                 r.get("format")
                     .map(|v| match v {
                         Value::Array(f) => f.iter().filter_map(|x| x.as_str()).take(3).collect::<Vec<_>>().join(", "),
@@ -895,44 +923,32 @@ async fn link_boxset_album(ctx: &BoxsetContext<'_>, title: &str) -> Result<bool>
             ]
         })
         .collect();
-    let Some(idx) = picker.pick(&format!("Discogs master · {artist} — {title}"), &["Title", "Year", "Format"], &rows).await else {
+    let Some(idx) = picker.pick(&format!("Discogs master · {artist} — {title}"), &["Title", "Year", "Master ID", "Format"], &rows).await else {
         sink.log(format!("  {title}: skipped"));
         return Ok(false);
     };
-    let Some(master_id) = candidates[idx].get("id").and_then(|v| v.as_i64()).map(|i| i.to_string()) else {
-        sink.log(format!("  {title}: candidate has no master id — skipping"));
-        return Ok(false);
-    };
-    let main_release = match services.discogs.get_master(&master_id).await {
-        Ok(m) => match m.get("main_release").and_then(|v| v.as_i64()) {
-            Some(id) => id.to_string(),
-            None => {
-                sink.log(format!("  {title}: master {master_id} has no main release — skipping"));
-                return Ok(false);
-            }
-        },
-        Err(e) => {
-            sink.log(format!("  {title}: fetching master {master_id} failed ({e}) — skipping"));
-            return Ok(false);
+    let candidate = candidates.get(idx).context("Invalid Discogs master selection")?;
+    // Artist listings usually include the release ID. Search results need a master lookup.
+    let release_id = |m: &Value| m.get("main_release").and_then(Value::as_u64).filter(|&id| id > 0);
+    let main_release = match release_id(candidate) {
+        Some(id) => id,
+        None => {
+            let master_id = candidate.get("id").and_then(Value::as_u64).context("Missing Discogs master ID")?;
+            let master = services.discogs.master(&master_id.to_string()).await
+                .with_context(|| format!("Fetching Discogs master {master_id}"))?;
+            release_id(&master).with_context(|| format!("Discogs master {master_id} has no main release"))?
         }
-    };
+    }.to_string();
     if db.get_release_by_discogs_id(&main_release)?.is_some() {
         sink.log(format!("  {title}: release {main_release} already in the database — refreshing and linking"));
     }
     sink.log(format!("\nProcessing {title} (release {main_release})..."));
     let keep_artwork = opts.prefer.is_none();
-    match process_release(cfg, services, db, client, &main_release, opts.save, opts.prefer, picker, None, Some(box_id), keep_artwork).await {
-        Ok((rec, flags)) => {
-            for line in summary_lines(&rec, flags) {
-                sink.log(line);
-            }
-            Ok(true)
-        }
-        Err(e) => {
-            sink.log(format!("  {title}: processing failed ({e}) — skipping"));
-            Ok(false)
-        }
+    let (rec, flags) = process_release(cfg, services, db, client, &main_release, opts.save, opts.prefer, picker, None, Some(box_id), keep_artwork).await?;
+    for line in summary_lines(&rec, flags) {
+        sink.log(line);
     }
+    Ok(true)
 }
 
 /// The post-processing summary block, one entry per line. The leading blank keeps the CLI's

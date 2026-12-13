@@ -4,6 +4,9 @@ use std::path::{Path, PathBuf};
 
 use anyhow::Result;
 use scrapper::db::{Db, ReleaseRecord};
+use scrapper::ops::release::{discover_boxset, image_client, BoxsetDiscoveryOptions, MatchPicker, ProgressSink};
+use scrapper::services::{http::ServiceError, Services};
+use scrapper::Config;
 use serde_json::{json, Value};
 
 struct TestDb {
@@ -95,6 +98,29 @@ fn headered_tracklist() -> Value {
 
 fn flat_tracklist() -> Value {
     json!([{ "position": "A1", "title": "Airbag" }, { "position": "A2", "title": "Paranoid Android" }])
+}
+
+#[tokio::test]
+async fn discovery_stops_on_discogs_auth_errors_without_claiming_or_publishing_success() -> Result<()> {
+    let output = tempfile::tempdir()?;
+    let cfg = Config { base_dir: output.path().into(), ..Default::default() };
+    let services = Services::new(&cfg); // Missing token fails locally, before any HTTP call.
+    let t = test_db()?;
+    let opts = BoxsetDiscoveryOptions { save: true, force_refresh: false, prefer: None };
+    let mut rec = release("7709507", "The Vinyl Collection", json!(["Box Set"]), headered_tracklist(), "");
+    for artist in [json!({"name": "Simple Minds", "discogs_id": "25522"}), json!({"name": "Simple Minds"})] {
+        rec.artists = json!([artist]);
+        t.db.save_release(&rec)?;
+        let sink = ProgressSink {
+            log: &|line| assert!(!line.contains("falling back to search"), "{line}"),
+            progress: &|done, total| assert_eq!((done, total), (0, 2)),
+        };
+        let error = discover_boxset(&cfg, &services, &t.db, &image_client(), "7709507", opts, &MatchPicker::First, &sink)
+            .await.unwrap_err();
+        assert!(matches!(error.downcast_ref::<ServiceError>(), Some(ServiceError::Auth(_))), "{error:#}");
+        assert!(!cfg.data_dir().join("collection.json").exists());
+    }
+    Ok(())
 }
 
 #[test]

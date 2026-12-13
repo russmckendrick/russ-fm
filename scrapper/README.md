@@ -22,8 +22,8 @@ of that into one executable with a single, consistent interface.
 - **Preserve the data contract.** Folder slugs and the album/artist JSON shapes written into
   `../public` must match what already exists. The folder sanitizer is a verified byte-for-byte
   port of the Python one (see Testing).
-- **Concurrent, rate-limited.** Service fetches use `tokio` with per-service rate limiters
-  (`governor`) instead of the old sequential model.
+- **Concurrent, rate-limited.** Service fetches use `tokio`. Discogs requests share one
+  schedule across all jobs in the process. Other clients use per-service limiters.
 
 ## Location & paths
 
@@ -110,6 +110,23 @@ cargo test && cargo clippy
 Requires `config.json` (copy `config.example.json`) plus the data assets (`collection_cache.db`,
 `secrets/`, `discogs_cache/`) in this folder. All assets, secrets, and build artifacts are
 git-ignored.
+
+## Discogs authentication
+
+**Use the personal access token for every request to `api.discogs.com`.** This includes
+artist releases, catalogue searches, master versions and boxset discovery. Set
+`discogs.access_token` in `scrapper/config.json` or supply `DISCOGS_ACCESS_TOKEN` in the
+environment that starts the process. The environment takes precedence. Set
+`discogs.username` for collection lookups. Keep credentials out of Git and logs.
+
+Run `scrapper test` or use **Services** in the web UI to check the Discogs result. After
+changing credentials or installing a fix, stop the running server with Ctrl-C and start
+`scrapper` again. Reopening the browser reuses the running process.
+
+When adding an endpoint, put it in [`DiscogsService`](src/services/discogs.rs) and call
+`self.get(path, query)`. The client sends `Authorization: Discogs token=…`, paces calls
+and handles quota waits. Never fall back to an anonymous request. See the
+[Discogs integration guide](../docs/api-integrations/discogs.md) for 401/403 and 429 handling.
 
 ## Testing
 

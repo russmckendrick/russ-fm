@@ -154,8 +154,8 @@ The RSG is strict about both, and the tool follows it rather than the quickest f
 | `src/csv.rs` | CSV_To_Draft rows, quoting and the what's-left-for-the-form list (unit-tested) |
 
 The crate depends on `scrapper` as a path dependency for `Config`, `DiscogsService`,
-`AppleMusicService`, `SpotifyService` and the HTTP helpers. It uses the anonymous Discogs
-search methods described in
-[Discogs integration](../api-integrations/discogs.md#anonymous-catalogue-search-discogs-sub).
-A failed Discogs search is retried after a minute and then aborts, because treating
-"rate-limited" as "not on Discogs" leads to duplicate submissions.
+`AppleMusicService`, `SpotifyService` and the HTTP helpers. Both `check` and `draft`
+use [authenticated Discogs catalogue searches](../api-integrations/discogs.md#catalogue-search).
+Set `discogs.access_token` or `DISCOGS_ACCESS_TOKEN`. An authentication failure stops
+the search immediately. Other failed sibling searches get one more attempt after a
+minute. A failed search must never be treated as evidence that a release is missing.

@@ -1,10 +1,13 @@
 # Services Reference
 
-This document covers the API service implementations in the backend.
+The Rust scrapper builds its service clients in [`Services`](../../scrapper/src/services/mod.rs).
+For Discogs requests, follow [DiscogsService](#discogsservice) and its
+[authentication rules](../api-integrations/discogs.md#authentication). The Python
+examples below describe the earlier implementation.
 
 ## Service Architecture
 
-All services inherit from `BaseService`:
+The original Python clients used a common `BaseService`.
 
 ```mermaid
 classDiagram
@@ -100,95 +103,24 @@ class AuthenticationError(ServiceError):
 
 ---
 
-## DiscogsService (`services/discogs/discogs_service.py`)
+## DiscogsService
 
-Primary data source for collection and release information.
+The [Rust client](../../scrapper/src/services/discogs.rs) handles every request to
+`api.discogs.com`. Use `services.discogs` in operations. Implement new endpoints with
+`self.get(path, query)` inside the client so searches, listings and individual records
+all use the same personal token, request spacing and retry policy.
 
-### Configuration
-
-```json
-{
-  "discogs": {
-    "access_token": "YOUR_TOKEN",
-    "username": "YOUR_USERNAME",
-    "rate_limit": 60
-  }
-}
+```rust
+let release = services.discogs.get_release("39407809").await?;
+let masters = services.discogs.search_masters("Iron Maiden", "Killers", 10).await?;
 ```
 
-### Methods
-
-#### authenticate()
-
-Test API authentication.
-
-```python
-service = DiscogsService(config)
-is_valid = service.authenticate()
-```
-
-#### search_artist(artist_name, limit=25)
-
-Search for artists.
-
-```python
-results = service.search_artist("Radiohead", limit=10)
-# Returns: [{"id": 3840, "name": "Radiohead", ...}, ...]
-```
-
-#### search_release(artist, album)
-
-Search for releases.
-
-```python
-results = service.search_release("Radiohead", "OK Computer")
-# Returns: [{"id": 123456, "title": "OK Computer", ...}, ...]
-```
-
-#### get_release(discogs_id)
-
-Get detailed release information.
-
-```python
-release = service.get_release(123456)
-# Returns: {
-#   "id": 123456,
-#   "title": "OK Computer",
-#   "artists": [...],
-#   "tracklist": [...],
-#   "images": [...],
-#   "labels": [...],
-#   "formats": [...],
-#   "genres": [...],
-#   "styles": [...],
-#   "year": 1997,
-#   "country": "UK"
-# }
-```
-
-#### get_collection_items(username)
-
-Fetch user's collection.
-
-```python
-items = service.get_collection_items("username")
-# Returns: [{"id": 123, "instance_id": 456, "basic_information": {...}}, ...]
-```
-
-#### get_collection_release_instances(discogs_id)
-
-Get collection instances of a release.
-
-```python
-instances = service.get_collection_release_instances(123456)
-# Returns: [{"instance_id": 789, "folder_id": 0, ...}, ...]
-```
-
-### Rate Limit
-
-60 requests per minute (Discogs API limit)
+Set `discogs.access_token` or `DISCOGS_ACCESS_TOKEN`. Check the Discogs result with
+`scrapper test`. Never retry anonymously. See [Discogs authentication](../api-integrations/discogs.md#authentication)
+and [rate limiting](../api-integrations/discogs.md#rate-limiting) for error handling.
 
 ---
+
 
 ## AppleMusicService (`services/apple_music/apple_music_service.py`)
 

@@ -414,14 +414,17 @@ Implementation: `ops/release.rs::discover_boxset` is the front-end-agnostic core
 
 ## Configuration
 
+All calls to `api.discogs.com` use [the Discogs personal token](../api-integrations/discogs.md#authentication),
+including search, artist listings and boxset discovery. Use the shared Rust
+`DiscogsService` for new calls. Check the Discogs result in **Services** or `scrapper test`.
+
 ### config.json Structure
 
 ```json
 {
   "discogs": {
     "access_token": "YOUR_TOKEN",
-    "username": "YOUR_USERNAME",
-    "rate_limit": 60
+    "username": "YOUR_USERNAME"
   },
   "apple_music": {
     "key_id": "KEY_ID",
@@ -470,6 +473,7 @@ Configuration can be overridden with environment variables:
 
 ```bash
 export DISCOGS_ACCESS_TOKEN="your_token"
+export DISCOGS_USERNAME="your_username"
 export APPLE_MUSIC_KEY_ID="your_key_id"
 export SPOTIFY_CLIENT_ID="your_client_id"
 ```
@@ -551,7 +555,7 @@ Each service respects API rate limits:
 
 | Service | Rate Limit |
 |---------|------------|
-| Discogs | 60/minute |
+| Discogs | One request per second across all jobs in the process, with [quota waits](../api-integrations/discogs.md#rate-limiting) |
 | Apple Music | 1000/hour |
 | Spotify | 100/minute |
 | Last.fm | 60/minute |
@@ -559,14 +563,10 @@ Each service respects API rate limits:
 
 ### Retry Logic
 
-Failed requests are automatically retried:
-
-```text
-# Default retry configuration
-retry_attempts: 3
-retry_delay: 5 seconds
-retryable_codes: 429, 500, 502, 503, 504
-```
+The shared retry helper defaults to three total attempts (`processing.retry_attempts`)
+with waits of five and ten seconds (`processing.retry_delay` multiplied by the attempt
+number). Discogs quota waits can extend those delays. Discogs access failures without
+a quota signal stop immediately. Jobs reports failed boxset discovery requests.
 
 ### Graceful Degradation
 

@@ -2,135 +2,98 @@
 
 Discogs is the primary data source for russ.fm, providing collection management and release metadata.
 
-## Overview
+## Authentication
 
-- **Base URL**: `https://api.discogs.com`
-- **Auth**: Personal access token
-- **Rate Limit**: 60 requests/minute
-- **Documentation**: [discogs.com/developers](https://www.discogs.com/developers)
+**Send the configured personal access token on every request to `https://api.discogs.com`.**
+This applies to collection data, individual records, every page of an artist's releases,
+master versions and all searches. Public catalogue data still needs authentication.
+A successful box lookup only verifies that request. The artist listing and each
+subsequent lookup need the same header.
 
-## Configuration
+1. Generate a personal access token in [Discogs developer settings](https://www.discogs.com/settings/developers).
+2. Put the raw token in the git-ignored `scrapper/config.json` or set `DISCOGS_ACCESS_TOKEN`.
+   Use `discogs.username` or `DISCOGS_USERNAME` for collection lookups. Environment variables
+   override the file, including when set to an empty string.
+3. Restart the process after changing its configuration. Run `scrapper test` or check
+   **Services** in the web UI. Inspect the Discogs result, since unconfigured services
+   are skipped. The probe reads one collection item or uses a release when no username is set.
 
 ```json
 {
   "discogs": {
     "access_token": "YOUR_PERSONAL_ACCESS_TOKEN",
-    "username": "YOUR_DISCOGS_USERNAME",
-    "rate_limit": 60
+    "username": "YOUR_DISCOGS_USERNAME"
   }
 }
 ```
 
-### Getting Credentials
+### Adding an endpoint
 
-1. Go to [discogs.com/settings/developers](https://www.discogs.com/settings/developers)
-2. Click "Generate new token"
-3. Copy the token to your config
+Use [`DiscogsService`](../../scrapper/src/services/discogs.rs) from the CLI, TUI,
+web jobs and [`discogs-sub`](../backend/discogs-sub.md). Inside the service, use
+`self.get(path, query)` for every request, including retries and pagination.
+It adds `Authorization: Discogs token=…` and fails locally if the token is missing.
+Never fall back to anonymous access, put the token in a URL or log the header.
+Keep this header scoped to the Discogs API. Artwork downloads use the image client.
 
-## Service Class
-
-**File**: `scrapper/music_collection_manager/services/discogs/discogs_service.py`
-
-```python
-from music_collection_manager.services.discogs import DiscogsService
-
-service = DiscogsService(config)
+```rust
+let release = services.discogs.get_release("39407809").await?;
+let masters = services.discogs.search_masters("Iron Maiden", "Killers", 10).await?;
 ```
+
+From `scrapper/`, run `cargo test --lib services::discogs` to check the header and
+retry behaviour against a local HTTP server. No live credentials are needed.
+For the upstream endpoint reference, see [Discogs API documentation](https://www.discogs.com/developers).
+
+## Rate limiting
+
+The client spaces requests at least one second apart. Jobs in the same scrapper
+process share this schedule, including retries. Separate CLI processes have their
+own timers. Avoid running several bulk jobs against the same account at once.
+
+| Response | Client behaviour |
+|---|---|
+| 200 with `X-Discogs-Ratelimit-Remaining: 0` | Use the successful response and delay the next request. |
+| 429, or 401/403 with zero remaining or `Retry-After` | Log the pause and retry the same request within the configured attempt budget. |
+| 401/403 without either quota signal | Return `ServiceError::Auth` immediately. Check the active configuration and environment override. |
+| 404 | Return `ServiceError::NotFound` without retrying. |
+
+A quota pause follows `Retry-After` (seconds or HTTP date), defaulting to 60 seconds
+when unavailable. The next attempt must also satisfy the normal retry delay.
+`processing.retry_attempts` defaults to three total attempts. The default
+`processing.retry_delay` of five seconds gives ordinary retry waits of five and ten seconds.
+
+[Boxset discovery](../backend/cli-commands.md#boxset-discovery) stops on an access
+error or an exhausted quota retry budget. Jobs marks the run as failed and keeps
+any saved links. A successful search with no matches skips just that album.
 
 ## Methods
 
-### authenticate()
+| Method | Result |
+|---|---|
+| `health_check()` | Authentication probe and a short status message |
+| `get_artist(id)`, `get_release(id)`, `master(id)` | The full Discogs JSON object |
+| `get_user_collection(username)` | All release entries, newest first, fetched in pages of 100 |
+| `get_user_collection_page(username, page)` | One page of entries and the total number of pages |
+| `collection_date_added(username, release_id)` | The first instance's `date_added`, when available |
 
-Test API authentication.
+### Catalogue search
 
-```python
-is_valid = service.authenticate()
-# Returns: bool
-```
+- `artist_masters(id)` lists main-role masters, up to ten pages of 100 rows. Boxsets use
+  `artist_masters_until` to stop after the page containing the last exact title match.
+  They reuse `main_release` from the candidate when present.
+- `search_masters(artist, title, limit)` supplies fallback candidates. The chosen master
+  is fetched separately if its main release ID is missing.
+- `search_artist(name, limit)` and `search_release(query)` search by free text.
+  Search methods return the raw object containing `results` and `pagination`.
+- `search_barcode(barcode)`, `search_releases(artist, title, limit)` and
+  `master_versions(master_id)` support the draft builder. An empty artist searches by
+  title alone. The builder merges search hits with up to 100 versions since new
+  releases may appear in search before they are linked to a master.
 
-**Example Response**: `True` if token is valid
+### Example release (abridged)
 
----
-
-### search_artist(artist_name, limit=25)
-
-Search for artists by name.
-
-```python
-results = service.search_artist("Radiohead", limit=10)
-```
-
-**Parameters:**
-| Name | Type | Required | Default | Description |
-|------|------|----------|---------|-------------|
-| artist_name | string | Yes | - | Artist name to search |
-| limit | int | No | 25 | Maximum results |
-
-**Response:**
-```python
-[
-    {
-        "id": 3840,
-        "name": "Radiohead",
-        "resource_url": "https://api.discogs.com/artists/3840",
-        "uri": "https://www.discogs.com/artist/3840-Radiohead",
-        "thumb": "https://img.discogs.com/..."
-    }
-]
-```
-
----
-
-### search_release(artist, album)
-
-Search for releases.
-
-```python
-results = service.search_release("Radiohead", "OK Computer")
-```
-
-**Parameters:**
-| Name | Type | Required | Description |
-|------|------|----------|-------------|
-| artist | string | Yes | Artist name |
-| album | string | Yes | Album title |
-
-**Response:**
-```python
-[
-    {
-        "id": 123456,
-        "title": "OK Computer",
-        "year": "1997",
-        "format": ["CD", "Album"],
-        "label": ["Parlophone"],
-        "country": "UK",
-        "genre": ["Electronic", "Rock"],
-        "style": ["Alternative Rock", "Art Rock"],
-        "thumb": "https://img.discogs.com/...",
-        "cover_image": "https://img.discogs.com/...",
-        "resource_url": "https://api.discogs.com/releases/123456"
-    }
-]
-```
-
----
-
-### get_release(discogs_id)
-
-Get detailed release information.
-
-```python
-release = service.get_release(123456)
-```
-
-**Parameters:**
-| Name | Type | Required | Description |
-|------|------|----------|-------------|
-| discogs_id | int/string | Yes | Discogs release ID |
-
-**Response:**
-```python
+```json
 {
     "id": 123456,
     "title": "OK Computer",
@@ -172,7 +135,6 @@ release = service.get_release(123456)
             "title": "Paranoid Android",
             "duration": "6:23"
         }
-        // ... more tracks
     ],
     "images": [
         {
@@ -210,23 +172,9 @@ release = service.get_release(123456)
 }
 ```
 
----
+### Example collection entries
 
-### get_collection_items(username)
-
-Fetch user's collection.
-
-```python
-items = service.get_collection_items("username")
-```
-
-**Parameters:**
-| Name | Type | Required | Description |
-|------|------|----------|-------------|
-| username | string | Yes | Discogs username |
-
-**Response:**
-```python
+```json
 [
     {
         "id": 12345,
@@ -244,53 +192,16 @@ items = service.get_collection_items("username")
                     "name": "Radiohead"
                 }
             ],
-            "labels": [...],
-            "formats": [...],
-            "genres": [...],
-            "styles": [...],
+            "labels": [{"name": "Parlophone"}],
+            "formats": [{"name": "CD"}],
+            "genres": ["Electronic", "Rock"],
+            "styles": ["Alternative Rock", "Art Rock"],
             "thumb": "https://img.discogs.com/...",
             "cover_image": "https://img.discogs.com/..."
         }
     }
 ]
 ```
-
-**Pagination:**
-The method handles pagination automatically, fetching all pages.
-
----
-
-### get_collection_release_instances(discogs_id)
-
-Get instances of a release in collection.
-
-```python
-instances = service.get_collection_release_instances(123456)
-```
-
-**Parameters:**
-| Name | Type | Required | Description |
-|------|------|----------|-------------|
-| discogs_id | int/string | Yes | Discogs release ID |
-
-**Response:**
-```python
-[
-    {
-        "instance_id": 67890,
-        "folder_id": 0,
-        "date_added": "2024-01-10T15:00:00-08:00",
-        "notes": [
-            {
-                "field_id": 1,
-                "value": "Near Mint"
-            }
-        ]
-    }
-]
-```
-
----
 
 ### master_year(master_id)
 
@@ -303,9 +214,7 @@ let year: Option<i64> = services.discogs.master_year("48660").await?; // Some(19
 ```
 
 - Returns the master's `year`; Discogs uses 0 for unknown, which becomes `None`.
-- Sent with the personal token, which `/masters/{id}` accepts (search and large
-  listings do not), so it counts against the authed 60/min bucket rather than
-  the 25/min anonymous one.
+- The lookup shares the authenticated request budget with searches and listings.
 - `DiscogsService::master_id_of(&release)` reads a release's `master_id`
   (number or string; 0 or absent means no master).
 
@@ -320,113 +229,6 @@ full `videos` objects. Stored values are reused while the master is unchanged.
 Missing master videos are filled by `scrapper backfill-videos --masters`; older rows are filled by
 `scrapper backfill-original-years` (see
 [CLI commands](../backend/cli-commands.md#backfill-original-years)).
-
----
-
-### Anonymous catalogue search (discogs-sub)
-
-`search_barcode(barcode)`, `search_releases(artist, title, limit)` and
-`master_versions(master_id)` in `scrapper/src/services/discogs.rs` back the
-[`discogs-sub`](../backend/discogs-sub.md) draft builder.
-
-- All three call `/database/search` or `/masters/{id}/versions` **without** the token,
-  because Discogs answers token-authenticated search with 401 "Invalid consumer token".
-- Anonymous calls share the client's 60/min limiter, but Discogs allows about 25/min
-  anonymously. Callers that must not mistake a 429/401 for "no results" should retry
-  after a minute, as `discogs-sub` does.
-- An empty `artist` searches by title alone (compilations credited differently from what was typed).
-- `master_versions` returns one page of up to 100 versions. A new release appears in
-  search before anyone links it to its master, so search and versions are merged.
-
----
-
-## Rate Limiting
-
-Discogs limits to 60 requests per minute:
-
-```python
-# Built-in rate limiter
-service.rate_limiter.wait()  # Called automatically before each request
-```
-
-### Headers
-
-Include user agent for higher limits:
-```python
-headers = {
-    "User-Agent": "RussFM/1.0 +https://russ.fm",
-    "Authorization": f"Discogs token={access_token}"
-}
-```
-
-## Error Handling
-
-```python
-from music_collection_manager.services.base import (
-    ServiceError,
-    RateLimitError,
-    AuthenticationError
-)
-
-try:
-    release = service.get_release(123456)
-except RateLimitError:
-    # Wait 60 seconds and retry
-    time.sleep(60)
-    release = service.get_release(123456)
-except AuthenticationError:
-    print("Invalid token")
-except ServiceError as e:
-    print(f"API error: {e}")
-```
-
-## Usage Examples
-
-### Process Collection
-
-```python
-from music_collection_manager.services.discogs import DiscogsService
-
-service = DiscogsService(config)
-
-# Get all collection items
-items = service.get_collection_items("username")
-
-for item in items:
-    release_id = item["basic_information"]["id"]
-    release = service.get_release(release_id)
-
-    print(f"Processing: {release['title']}")
-    # ... enrichment logic
-```
-
-### Search and Match
-
-```python
-# Search for a release
-results = service.search_release("Björk", "Homogenic")
-
-# Filter by year
-matches = [r for r in results if r.get("year") == "1997"]
-
-if matches:
-    best = matches[0]
-    release = service.get_release(best["id"])
-```
-
-### Get High-Quality Images
-
-```python
-release = service.get_release(123456)
-
-# Get primary image (highest quality)
-images = release.get("images", [])
-primary = next((img for img in images if img["type"] == "primary"), None)
-
-if primary:
-    image_url = primary["uri"]
-    # Download image
-```
 
 ## Data Mapping
 

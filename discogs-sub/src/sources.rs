@@ -8,7 +8,7 @@ use anyhow::Result;
 use serde::Serialize;
 use serde_json::Value;
 
-use scrapper::services::{AppleMusicService, DiscogsService, SpotifyService};
+use scrapper::services::{http::ServiceError, AppleMusicService, DiscogsService, SpotifyService};
 
 use crate::musicbrainz::{self, MusicBrainz};
 use crate::rules::{norm, Family};
@@ -138,9 +138,9 @@ pub async fn gather(c: &Clients, artist: &str, title: &str, family: Family, barc
 
     eprintln!("· Discogs: looking for other versions of \"{title}\"");
     // A failed search must not read as "not on Discogs" — that's how duplicates get submitted.
-    // Anonymous search allows ~25 requests a minute, so wait out one window before giving up.
     let found = match siblings(c, artist, title, family, base).await {
         Ok(found) => found,
+        Err(e) if matches!(e.downcast_ref::<ServiceError>(), Some(ServiceError::Auth(_))) => return Err(e),
         Err(e) => {
             eprintln!("  ! Discogs search failed ({e}) — waiting a minute and retrying");
             tokio::time::sleep(std::time::Duration::from_secs(60)).await;

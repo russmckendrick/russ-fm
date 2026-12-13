@@ -191,8 +191,7 @@ R2_PUBLIC_DOMAIN=https://assets.russ.fm
 {
   "discogs": {
     "access_token": "YOUR_PERSONAL_ACCESS_TOKEN",
-    "username": "YOUR_DISCOGS_USERNAME",
-    "rate_limit": 60
+    "username": "YOUR_DISCOGS_USERNAME"
   },
 
   "apple_music": {
@@ -262,9 +261,11 @@ R2_PUBLIC_DOMAIN=https://assets.russ.fm
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| access_token | string | - | Personal access token |
-| username | string | - | Discogs username |
-| rate_limit | int | 60 | Requests per minute |
+| access_token | string | - | Personal token required on every Discogs API request. Overridden by `DISCOGS_ACCESS_TOKEN`. |
+| username | string | - | Discogs username for collection lookups. Overridden by `DISCOGS_USERNAME`. |
+
+The [Discogs client](../api-integrations/discogs.md#rate-limiting) handles pacing and
+quota waits internally. Restart the web server after changing the token.
 
 #### apple_music
 
@@ -321,8 +322,8 @@ R2_PUBLIC_DOMAIN=https://assets.russ.fm
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | batch_size | int | 10 | Items per batch |
-| retry_attempts | int | 3 | Max retries |
-| retry_delay | int | 5 | Seconds between retries |
+| retry_attempts | int | 3 | Maximum attempts including the first request |
+| retry_delay | int | 5 | Base retry delay in seconds, multiplied by the attempt number |
 | concurrent_requests | int | 1 | Parallel requests |
 
 ---

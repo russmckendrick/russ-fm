@@ -98,14 +98,22 @@ scrapper release <DISCOGS_ID> [OPTIONS]
 
 ### Boxset discovery
 
-`scrapper release --save --boxset <BOX_ID>` (no release ID) runs the whole boxset workflow
-in one interactive session: it processes/refetches the box itself, reads the album titles
-from the box's tracklist section headers, searches Discogs masters for each album, and
-shows a picker (choose a master or skip). Each match resolves to the master's main release
-and is processed with full enrichment as a linked member — service matches (Apple Music,
-Spotify) are also picked interactively, which avoids bad first-match artwork for albums
-that only exist on streaming as combined editions. Requires a terminal; collection.json is
-regenerated once at the end.
+`scrapper release --save --boxset <BOX_ID>` (no release ID) reads the album titles from the
+stored tracklist headings. It fetches the box if missing, if there are no headings or if
+you pass `--force-refresh`. The CLI needs a terminal for the interactive choices.
+
+All [Discogs lookups use the personal token](../api-integrations/discogs.md#authentication).
+Discovery reads the artist's masters until every title has an exact match or the page
+limit is reached. It ranks candidates locally and searches Discogs for titles with no
+local candidates. Use **Master ID** to distinguish same-title releases from the same year.
+Choose a master or skip. Each selected main release gets its own enrichment and artwork
+choices, including Apple Music and Spotify matches.
+
+If Discogs denies access or the quota retries run out, discovery stops and Jobs shows
+**Failed**. Already saved members remain linked and the collection index reflects them.
+After checking credentials or waiting for quota, use **Discover albums** again without
+**Refetch**. Skip albums already linked to avoid refreshing them. A deliberate skip or
+an empty search result counts as a skip.
 
 The same workflow is available inside the TUI from the **Boxsets** screen (Unprocessed view →
 `Enter`; `Ctrl+F` = `--force-refresh`), where the pickers are modal overlays — see

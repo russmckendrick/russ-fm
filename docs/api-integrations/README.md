@@ -91,7 +91,7 @@ When multiple services provide the same data, priority order:
 ## Authentication Summary
 
 ### Token-Based
-- **Discogs**: Personal access token
+- [Discogs](./discogs.md#authentication) requires the personal token on every API call, including catalogue searches.
 - **Last.fm**: API key + shared secret
 - **Perplexity**: API key
 
@@ -108,7 +108,8 @@ When multiple services provide the same data, priority order:
 All services use standardized error handling:
 
 - **Rate limited (429):** wait for the retry-after window, then retry.
-- **Auth error (401/403):** re-authenticate and retry.
+- **Auth error (401/403)** requires checking credentials. Discogs only retries these
+  responses when the headers [indicate throttling](./discogs.md#rate-limiting).
 - **Other service error:** log and continue without that service's data.
 
 ## Fallback Chain
@@ -148,8 +149,7 @@ flowchart TD
 {
   "discogs": {
     "access_token": "YOUR_TOKEN",
-    "username": "YOUR_USERNAME",
-    "rate_limit": 60
+    "username": "YOUR_USERNAME"
   },
   "apple_music": {
     "key_id": "YOUR_KEY_ID",

@@ -95,7 +95,7 @@ pub(crate) async fn run_boxset_task(
     let opts = BoxsetDiscoveryOptions { save: true, prefer: None, force_refresh };
     log(format!("▶ boxset {box_id} — discovering albums{}…", if force_refresh { " (refetching the box first)" } else { "" }));
     if let Err(e) = crate::ops::release::discover_boxset(&cfg, &services, &db, &client, &box_id, opts, &picker, &sink).await {
-        log(format!("✗ boxset {box_id} — {e}"));
+        log(format!("✗ boxset {box_id} — {e:#}"));
     }
     let _ = tx.send(Msg::Done("boxset".into()));
 }
