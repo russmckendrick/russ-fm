@@ -9,7 +9,7 @@ import { getArtistWallUrl, getHeaderDepthUrl, getIndexHeaderUrl, getReleaseRoomU
 
 const sources = {
   'index-headers': { ids: Object.keys(headers), photo: getIndexHeaderUrl },
-  'release-rooms': { ids: Object.keys(rooms), photo: getReleaseRoomUrl },
+  'release-rooms': { ids: [...Object.keys(rooms), 'box-table'], photo: getReleaseRoomUrl },
   'artist-walls': { ids: Object.keys(walls), photo: getArtistWallUrl },
   'tv-rooms': { ids: TV_ROOMS.map(room => room.id), photo: getTvRoomUrl },
 };
@@ -30,18 +30,25 @@ describe('separated header artwork', () => {
       expect([...depth[family]].sort()).toEqual([...sources[family].ids].sort());
     });
     for (const id of depth[family]) {
-      it(`keeps all original openings clear in ${family}/${id}`, async () => {
+      it(`keeps the foreground clear in ${family}/${id}`, async () => {
         const layer = (name: 'back' | 'middle' | 'mask') => sharp('public' + getHeaderDepthUrl(family, id, name));
-        const photo = sharp('public' + sources[family].photo(id, 'medium'));
+        const table = family === 'release-rooms' && id === 'box-table';
+        const photo = sharp('public' + sources[family].photo(id, table ? 'hi-res' : 'medium'));
         const { width, height } = await photo.metadata();
         const [back, middle, mask] = await Promise.all([layer('back').metadata(), layer('middle').metadata(), layer('mask').metadata()]);
         for (const image of [back, middle, mask]) {
           expect(image.width / image.height).toBeCloseTo(width / height, 2);
         }
         expect(middle.hasAlpha).toBe(true);
-        const holes = await photo.resize(mask.width, mask.height).extractChannel('alpha').raw().toBuffer();
         const coverage = await layer('mask').extractChannel('alpha').raw().toBuffer();
         expect(coverage.includes(255)).toBe(true);
+        if (table) {
+          // No cut-outs. Keep the leaves in the upper left, with open wood in the centre.
+          expect(coverage[60 * mask.width + 72]).toBe(0);
+          expect(coverage[Math.floor(coverage.length / 2) + Math.floor(mask.width / 2)]).toBe(255);
+          return;
+        }
+        const holes = await photo.resize(mask.width, mask.height).extractChannel('alpha').raw().toBuffer();
         expect(holes.some((alpha, i) => alpha < 128 && coverage[i] > 0)).toBe(false);
         if (family === 'release-rooms' || family === 'tv-rooms') {
           const tint = await sharp('public' + getRoomTintUrl(family, id)).extractChannel('alpha').raw().toBuffer();

@@ -1,0 +1,256 @@
+/* The tabletop, depth mask and moving layers share one centred 2:1 crop.
+   The sleeves have their own scale, so they can fill a tall phone screen. */
+.box-table {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 108px 0 calc(42px + var(--table-inset));
+  background: #362013;
+}
+
+.box-table-scene {
+  position: absolute;
+  inset: 0 0 min(10%, 90px);
+  mask-image: linear-gradient(black calc(100% - 80px), transparent);
+  container-type: size;
+  pointer-events: none;
+}
+
+.box-table-photo {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: max(100%, 200cqh);
+  aspect-ratio: 2;
+}
+
+.box-table-photo::after {
+  content: '';
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  background: var(--table-tint);
+  opacity: 0.07;
+}
+
+.box-table .box-hero-art {
+  position: relative;
+  width: min(30vw, 46svh, 550px);
+  aspect-ratio: 1;
+  margin: auto;
+  isolation: isolate;
+}
+
+.box-table .sleeve {
+  width: 100%;
+  height: 100%;
+  box-shadow: 1px 2px 0 #2b211b, 3px 6px 12px #100701b3, 8px 12px 26px #14070285;
+}
+
+.box-jacket {
+  display: block;
+  position: absolute;
+  inset: 0;
+  container-type: inline-size;
+  outline-offset: 5px;
+  z-index: 2;
+  --direction: 1;
+  --offset: 44%;
+  --angle: 8deg;
+  transform: translateX(calc(var(--direction) * var(--offset))) rotate(calc(var(--direction) * var(--angle))) scale(0.9);
+}
+
+.box-jacket[data-slot="0"] {
+  z-index: 3;
+  transform: none;
+  box-shadow: 0 0 0 1px #33261a, 2px 3px #312821, 3px 5px #100e0c, 5px 7px #261c15,
+    6px 9px #17120e, 8px 14px 18px #110906a8, 18px 28px 36px #1e0e05ad;
+}
+
+.box-jacket:is([data-slot="1"], [data-slot="3"]) { --direction: -1; }
+.box-jacket:is([data-slot="3"], [data-slot="4"]) {
+  z-index: 1;
+  --offset: 79%;
+  --angle: 16deg;
+}
+
+.box-jacket:not([data-slot="0"]) .sleeve::after {
+  background: linear-gradient(calc(var(--direction) * -90deg), transparent 21%, #180c0559 46%);
+}
+
+.box-jacket:not([data-slot="0"]):is(:hover, :focus-visible) {
+  translate: calc(var(--direction) * 7%) -3%;
+}
+
+.box-credit, .box-panel-title {
+  container-type: inline-size;
+}
+
+.box-credit h1 {
+  margin: 6px 0 10px;
+  font-size: clamp(32px, 8cqw, 84px);
+  line-height: 0.94;
+  text-wrap: balance;
+}
+
+.box-credit h1.box-long-title { font-size: clamp(30px, 5.7cqw, 66px); }
+
+/* A single row, including on very large sets. Each jacket has a minimum
+   readable width and short sets stay at record-shelf scale. */
+.box-step {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--cream-rule);
+}
+
+.box-step:hover {
+  color: var(--ground);
+  background: var(--cream);
+}
+
+.box-rail {
+  position: relative;
+  gap: clamp(12px, 1.25vw, 20px);
+  margin-inline: -6px;
+  padding: 30px 6px 28px;
+  scroll-snap-type: x proximity;
+}
+
+.box-rail button {
+  flex: 1 0 116px;
+  max-width: 184px;
+  min-width: 0;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  scroll-snap-align: center;
+  outline-offset: 4px;
+}
+
+.box-rail .sleeve {
+  width: 100%;
+  box-shadow: 0 5px 12px #0005;
+  container-type: inline-size;
+}
+
+.box-rail button:is(:hover, :focus-visible) .sleeve { transform: translateY(-5px); }
+.box-rail button[aria-selected=true] .sleeve {
+  outline: 2px solid var(--box-accent);
+  outline-offset: 3px;
+  transform: translateY(-5px);
+}
+
+.box-caption {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.24;
+  overflow-wrap: anywhere;
+}
+
+.box-caption .t-mono {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--cream-dim);
+}
+.box-rail [aria-selected=true] .box-caption,
+.box-rail [aria-selected=true] .t-mono { color: var(--box-accent); }
+
+.box-panel {
+  border-block: 1px solid var(--cream-rule);
+  padding-block: clamp(28px, 3vw, 52px);
+  display: grid;
+  grid-template-columns: 33% minmax(0, 1fr);
+  grid-template-areas: 'record title' 'record actions' 'record sides';
+  grid-template-rows: min-content min-content 1fr;
+  align-items: start;
+  gap: 22px 4%;
+}
+
+.box-record {
+  grid-area: record;
+  isolation: isolate;
+  position: relative;
+  aspect-ratio: 1;
+  width: 74%;
+  container-type: inline-size;
+}
+
+.box-insert {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 6%;
+  font-size: clamp(14px, 12cqw, 36px);
+  line-height: 1;
+  background: #171310e8;
+  color: var(--cream);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+}
+
+.box-panel-title { grid-area: title; }
+.box-panel-title h3 {
+  font-size: clamp(32px, 7cqw, 72px);
+  line-height: 0.96;
+  text-wrap: balance;
+}
+
+.box-actions { grid-area: actions; }
+.box-sides {
+  grid-area: sides;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 32px clamp(24px, 3vw, 48px);
+  margin-top: 12px;
+}
+
+@media (max-width: 1023px) {
+  .box-table { padding-top: 120px; }
+  .box-table .box-hero-art { width: min(38vw, 48svh); }
+  .box-panel {
+    grid-template-columns: 32% minmax(0, 1fr);
+    grid-template-areas: 'record title' 'record actions' 'sides sides';
+    grid-template-rows: auto auto auto;
+  }
+  .box-panel-title { align-self: end; }
+  .box-panel-title h3 { font-size: clamp(32px, 10cqw, 52px); }
+}
+
+@media (max-width: 767px) {
+  .box-table { padding-top: 99px; padding-bottom: calc(38px + var(--table-inset)); }
+  .box-table .box-hero-art { width: min(53vw, 310px); }
+  .box-jacket { --offset: 30%; }
+  .box-jacket:is([data-slot="3"], [data-slot="4"]) { --offset: 50%; }
+  .box-credit h1 { font-size: clamp(36px, 10cqw, 54px); }
+  .box-credit h1.box-long-title { font-size: clamp(28px, 8.6cqw, 44px); }
+  .box-rail { margin: 0 -20px; padding: 24px 20px; }
+  .box-rail button { flex-basis: 100px; }
+  .box-caption { font-size: 13px; gap: 5px; }
+}
+
+@media (max-width: 639px) {
+  .box-panel {
+    grid-template-columns: 39% minmax(0, 1fr);
+    grid-template-areas: 'record title' 'actions actions' 'sides sides';
+  }
+  .box-panel-title { align-self: center; }
+  .box-panel-title h3 { font-size: clamp(26px, 16cqw, 44px); }
+  .box-panel-title .t-kicker { font-size: 10px; }
+  .box-actions .pill { padding-inline: 14px; font-size: 14px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .box-rail .sleeve, .box-jacket {
+    transition: transform 300ms var(--ease-out), translate 360ms var(--ease-out);
+  }
+}

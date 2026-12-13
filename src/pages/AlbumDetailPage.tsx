@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, ArrowUpRight, Waypoints } from 'lucide-react';
+import { ArrowDown, ArrowRight, ArrowUpRight, Waypoints } from 'lucide-react';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { useGlassBand } from '@/hooks/useGlassBand';
 import { GLASS_TONE } from '@/lib/glassBand';
@@ -16,7 +16,7 @@ import { scrobbleableRows, toScrobbleTracks } from '@/lib/scrobbleTracks';
 import { CLOUD_LEAD_IN_MS, cloudTrackMs, useScrobbleScene } from '@/hooks/useScrobbleScene';
 import { getGenreExplorer, getRelatedAlbumsForAlbum } from '@/lib/genreExplorer';
 import { loadCollection, loadDetailJson, useCollection } from '@/lib/collection';
-import { getAlbumImageFromData, getAlbumSlug, getArtistAvatarFromData, getAlbumOGImageUrl, handleImageError } from '@/lib/image-utils';
+import { getAlbumImageFromData, getAlbumSlug, getAlbumOGImageUrl } from '@/lib/image-utils';
 import { cn } from '@/lib/utils';
 import { sanitizeFolderName } from '@/lib/sigurRosNormalizer';
 import { useAlbumColors, useAlbumColorMap, useAlbumSwatches } from '@/hooks/useAlbumColors';
@@ -26,9 +26,9 @@ import { appConfig } from '@/config/app.config';
 import type { Album } from '@/types/album';
 import { copiesOf } from '@/lib/recordCopies';
 import { RecordCopies } from '@/components/player/RecordShelf';
-import { buildSpotifyTrackIndex, normaliseTrackTitle } from '@/lib/trackMatching';
+import { buildSpotifyTrackIndex } from '@/lib/trackMatching';
 import { threadFromAlbum } from '@/lib/explore/links';
-import { AFTER_HERO, CoverHero, FitTitle, PillLink, RecordTile, SectionHeading, Vinyl, usePageFlood } from '@/components/player';
+import { FitTitle, PillLink, RecordTile, SectionHeading, Vinyl, usePageFlood } from '@/components/player';
 import { serviceIconFor } from '@/components/player/service-icon';
 import { ReleaseRoom } from '@/components/album/ReleaseRoom';
 import { ScrobbleSky } from '@/components/album/ScrobbleSky';
@@ -39,28 +39,12 @@ import { cleanBiography } from '@/lib/biography';
 import { ArtistBand } from '@/components/album/ArtistBand';
 import { releaseRoomFor } from '@/lib/releaseRooms';
 import { discLooks, entryDiscColours, lookAt, pressingDiscs, pressingTitle, vinylLook, type VinylLook } from '@/lib/vinylLook';
-import { BoxContents, BoxHeroArt } from '@/components/album/BoxSet';
-import { boxMemberDiscs, buildBoxDiscs, type BoxTrack } from '@/lib/boxDiscs';
-import { isHeadingRow, isSuiteRow, sideRuntime, sidingPosition, vinylSide } from '@/lib/tracklistRows';
-import { CompilationFaces } from '@/components/various/CompilationFaces';
+import { BoxContents, BoxTable } from '@/components/album/BoxSet';
+import { TracklistSide } from '@/components/album/TracklistSide';
+import { boxMemberDiscs, buildBoxDiscs } from '@/lib/boxDiscs';
+import { isHeadingRow, isSuiteRow, sidingPosition, vinylSide, type Track } from '@/lib/tracklistRows';
 import { useCompilations } from '@/components/various/useCompilations';
-import { VARIOUS_NAME, isCompilation, isVarious, linkedArtists, trackArtistPage } from '@/lib/compilations';
-
-interface Track {
-  track_number: number;
-  name: string;
-  duration_ms?: number;
-  position?: string;
-  /** "heading" or "index" (a suite); plain tracks have none. See lib/tracklistRows. */
-  type?: string;
-  /** The suite a movement belongs to. */
-  parent?: string;
-  artists?: Array<{
-    name: string;
-    discogs_id?: string;
-    spotify_id?: string;
-  }>;
-}
+import { VARIOUS_NAME, isCompilation, isVarious, trackArtistPage } from '@/lib/compilations';
 
 /** One Discogs format entry (a disc set) from the album JSON's `format_details`. */
 interface FormatEntry {
@@ -300,7 +284,8 @@ export function AlbumDetailPage() {
   const swatches = useAlbumSwatches(albumPath ? `/album/${albumPath}/` : undefined);
   const colourMap = useAlbumColorMap();
   const { scene: scrobbleScene, onProgress: onScrobbleProgress } = useScrobbleScene(albumPath);
-  const [boxSelected, setBoxSelected] = useState(0);
+  // The first tracklist is visible on arrival, but the box itself leads the fan.
+  const [boxSelected, setBoxSelected] = useState<number | null>(null);
   const flood = floodFor(palette);
   // A boxset member links to the album's ordinary Discogs release, which is usually black; its
   // colour lives on the box. The box's detail JSON (cached) says which of its discs are this album's.
@@ -337,12 +322,11 @@ export function AlbumDetailPage() {
   usePageFlood(
     album ? flood.flood : null,
     album ? flood.ink : null,
-    // Albums open on a listening room (box sets keep the cover hero), with the header see-through over it.
-    album ? { cover: getAlbumImageFromData(album.uri_release, 'hi-res'), ground: flood.ground, vinyl: discs[0], room: !album.boxset_contents?.length } : undefined,
+    album ? { cover: getAlbumImageFromData(album.uri_release, 'hi-res'), ground: flood.ground, vinyl: discs[0], room: true } : undefined,
   );
 
   useEffect(() => {
-    setBoxSelected(0);
+    setBoxSelected(null);
   }, [albumPath]);
 
   // Check if URL needs sanitization and redirect if necessary
@@ -457,13 +441,6 @@ export function AlbumDetailPage() {
     };
   }, [album, albumPath]);
 
-  const formatDuration = (ms: number) => {
-    if (!ms) return '';
-    const minutes = Math.floor(ms / 60000);
-    const seconds = Math.floor((ms % 60000) / 1000);
-    return `${minutes}:${seconds.toString().padStart(2, '0')}`;
-  };
-
   const convertDurationToMs = (duration: string) => {
     if (!duration) return undefined;
     const parts = duration.split(':');
@@ -473,13 +450,6 @@ export function AlbumDetailPage() {
       return (minutes * 60 + seconds) * 1000;
     }
     return undefined;
-  };
-
-  const getTrackDuration = (track: Track) => {
-    if (track.duration_ms) {
-      return formatDuration(track.duration_ms);
-    }
-    return '';
   };
 
   const cleanDescription = (text: string) => {
@@ -823,7 +793,7 @@ export function AlbumDetailPage() {
     a => a.biography && a.role !== 'member' && a.name.toLowerCase() !== 'various',
   );
   const isBox = !!album.boxset_contents?.length;
-  const boxDiscs = isBox ? buildBoxDiscs((tracks as BoxTrack[]) ?? [], album.boxset_contents ?? []) : [];
+  const boxDiscs = isBox ? buildBoxDiscs(tracks, album.boxset_contents ?? []) : [];
   // Which of the box's own coloured discs each member album is.
   const boxMembers =
     isBox && detailedAlbum ? boxMemberDiscs(detailedAlbum.tracklist ?? [], detailedAlbum.format_details, album.boxset_contents ?? []) : undefined;
@@ -834,9 +804,8 @@ export function AlbumDetailPage() {
   const accent = flood.glow;
   const trackAccent = '#f8be81';
   const title = album.release_name.trim();
-  const longest = Math.max(...title.split(/\s+/).map(w => w.length), 6);
-  const sides = tracks.length ? groupTracksBySide(tracks) : null;
-  const sideCount = sides ? countSides(sides) : 0;
+  const sides = !isBox && tracks.length ? groupTracksBySide(tracks) : null;
+  const sideCount = isBox ? boxDiscs.reduce((n, d) => n + d.sides.length, 0) : sides ? countSides(sides) : 0;
   const totalDuration = calculateTotalDuration(tracks);
   const labelName = detailedAlbum?.labels?.[0];
   const scrobbleArtist = album.release_artist;
@@ -845,7 +814,7 @@ export function AlbumDetailPage() {
   const scenePhase = scrobbleScene.phase;
   const showScrobbleReadout = !isBox && (scenePhase === 'lift' || scenePhase === 'play' || scenePhase === 'done');
   const nowRow = scrobbleRows[Math.min(scrobbleScene.done, scrobbleRows.length - 1)];
-  const discCount = Math.ceil(sideCount / 2);
+  const discCount = (isBox && album.vinyl_discs) || Math.ceil(sideCount / 2);
 
   // The Format line names each colour once; a box member lists the colours it has in the box.
   const discColours = [...new Set(discs.filter((c): c is string => !!c))];
@@ -922,44 +891,10 @@ export function AlbumDetailPage() {
     detailedAlbum?.discogs_url && { label: 'Discogs', url: detailedAlbum.discogs_url },
   ].filter(Boolean) as Array<{ label: string; url: string }>;
 
-  // The hero's parts: the box set's cover hero and every other record's room band share them.
-  const artistLine = (
-    <div className="flex flex-wrap items-center gap-3">
-      {(album.artists && album.artists.length > 1 ? album.artists : [{ name: album.release_artist, uri_artist: album.uri_artist }]).map((artist, i, all) => (
-        <React.Fragment key={artist.uri_artist || artist.name}>
-          {isVarious(artist.name) ? (
-            // A compilation: the faces of who plays on it, and how many do.
-            <Link to={artist.uri_artist} className="inline-flex items-center gap-3">
-              <CompilationFaces artists={linkedArtists(compilations, album.uri_release)} ring={flood.flood} className="max-sm:hidden" />
-              <span className="flex flex-col">
-                <span className="t-dispn whitespace-nowrap text-[22px] md:text-[28px]">{VARIOUS_NAME}</span>
-                {compilations?.releases[album.uri_release] && (
-                  <span className="t-mono text-[11px] uppercase" style={{ color: flood.sub }}>
-                    {compilations.releases[album.uri_release].artists} artists
-                  </span>
-                )}
-              </span>
-            </Link>
-          ) : (
-            <Link to={artist.uri_artist} className="inline-flex items-center gap-3">
-              <img
-                src={getArtistAvatarFromData(artist.uri_artist)}
-                alt=""
-                onError={handleImageError}
-                className="h-10 w-10 rounded-full object-cover max-sm:hidden md:h-11 md:w-11"
-              />
-              <span className="t-dispn text-[22px] md:text-[28px]">{artist.name}</span>
-            </Link>
-          )}
-          {i < all.length - 1 && <span aria-hidden className="t-mono opacity-60">/</span>}
-        </React.Fragment>
-      ))}
-    </div>
-  );
   const heroNotes = (
     <>
       {album.members && album.members.length > 0 && (
-        <p className={cn('m-0 text-[14px]', !isBox && 'glass-sub')} style={isBox ? { color: flood.sub } : undefined}>
+        <p className="glass-sub m-0 text-[14px]">
           With{' '}
           {album.members.map((member, index) => (
             <React.Fragment key={member.name}>
@@ -976,9 +911,9 @@ export function AlbumDetailPage() {
         </p>
       )}
       {album.boxset?.uri_release && (
-        <Link to={album.boxset.uri_release} className="pill self-start">
-          From the box set · {album.boxset.name ?? 'View box set'}
-          <ArrowRight className="h-4 w-4" aria-hidden />
+        <Link to={album.boxset.uri_release} className="pill mt-2 max-w-full">
+          <span className="truncate">From the box set · {album.boxset.name ?? 'View box set'}</span>
+          <ArrowRight className="h-4 w-4 shrink-0" aria-hidden />
         </Link>
       )}
     </>
@@ -986,7 +921,7 @@ export function AlbumDetailPage() {
   const scrobbleButton = !isBox && tracks.length > 0 && (
     <AlbumScrobbleButton
       album={{ artist: scrobbleArtist, album: album.release_name, tracks: albumTracksForScrobble }}
-      tone={isBox ? { background: flood.ink, color: flood.flood } : GLASS_TONE}
+      tone={GLASS_TONE}
       mobileLabel="Scrobble"
       key={albumPath}
       onProgress={onScrobbleProgress}
@@ -994,86 +929,37 @@ export function AlbumDetailPage() {
       trackMs={cloudTrackMs(scrobbleRows.length)}
     />
   );
-  // The scrobble's progress while it plays, else the genres.
-  const readout = showScrobbleReadout ? (
-      <div className="scrobble-readout flex min-h-[30px] items-baseline gap-3.5" aria-live="polite">
-        <span className="t-kicker">{scenePhase === 'done' ? 'Done' : 'Now'}</span>
-        <span className="t-dispn truncate text-[17px] md:text-[20px]">
-          {scenePhase === 'done'
-            ? scrobbleScene.successful === scrobbleScene.total
-              ? `All ${scrobbleScene.total} tracks scrobbled`
-              : `${scrobbleScene.successful} of ${scrobbleScene.total} tracks scrobbled`
-            : nowRow
-              ? `${nowRow.position ? `${nowRow.position}  ` : ''}${nowRow.name}`
-              : ''}
-        </span>
-      </div>
-    ) : cleanGenresList.length > 0 && (
-      <div className="flex flex-wrap gap-2">
-        {cleanGenresList.slice(0, 5).map(genre => (
-          <Link
-            key={genre}
-            to={`/albums/1?genre=${encodeURIComponent(genre)}`}
-            className="t-mono rounded-full border px-3 py-1.5 text-[11px] font-bold uppercase opacity-80 hover:opacity-100"
-            style={{ borderColor: 'currentColor' }}
-          >
-            {genre}
-          </Link>
-        ))}
-      </div>
-    );
-
-  const heroText = (
-    <div className="flex flex-col gap-2.5 sm:gap-5 lg:gap-6">
-      {isBox && <span className="t-kicker">Box set</span>}
-      {artistLine}
-      <h1 className="t-cond m-0" style={{ fontSize: `clamp(48px, ${Math.min(10, 64 / longest)}vw, ${Math.min(120, Math.floor(420 / (longest * 0.52)))}px)` }}>
-        {title}
-      </h1>
-      <div className="t-kicker flex flex-wrap gap-x-4 gap-y-1" style={{ color: flood.sub }}>
-        {Number.isFinite(year) && <span>{year}</span>}
-        {labelName && <span>{labelName}</span>}
-        {isBox ? (
-          <span>{boxDiscs.length} albums</span>
-        ) : (
-          scrobbleRows.length > 0 && <span>{sideCount > 1 ? `${sideCount} sides · ` : ''}{scrobbleRows.length} tracks</span>
-        )}
-        {totalDuration && <span>{totalDuration}</span>}
-        {isBox && album.date_added && <span>Added {formatDate(album.date_added)}</span>}
-      </div>
-      {heroNotes}
-      <div className="pill-row-compact mt-1 flex flex-wrap gap-2.5">
-        {scrobbleButton}
-        {serviceLinks.map(s => (
-          <PillLink key={s.label} to={s.url} iconOnlyOnMobile>
-            {s.label}
-          </PillLink>
-        ))}
-        <Link to={threadFromAlbum(album.uri_release)} className="pill" title="Follow the links from this record in The Thread">
-          <Waypoints className="h-[18px] w-[18px] shrink-0" aria-hidden />
-          <span className="max-sm:hidden">Follow the thread</span>
-          <span className="sm:hidden">Thread</span>
-        </Link>
-      </div>
-      {readout}
-    </div>
-  );
-
-  // Every other record: the room, then one band in the sleeve's flood with the
-  // credit on the left and the actions (scrobble, the services, the thread) on the right.
-  const pressingLine = [
+  const boxCount = boxDiscs.some(d => !d.member) ? 'sections' : boxDiscs.length === 1 ? 'album' : 'albums';
+  const pressingLine = (isBox ? [
+    'Box set',
+    `${boxDiscs.length} ${boxCount}`,
+    scrobbleRows.length ? `${scrobbleRows.length} tracks` : null,
+    totalDuration,
+    labelNames(detailedAlbum?.labels ?? album.labels ?? [])[0],
+    Number.isFinite(year) ? String(year) : null,
+    album.date_added ? `Added ${formatDate(album.date_added)}` : null,
+  ] : [
     detailedAlbum?.formats?.[0] ?? album.format_primary,
     discCount > 1 ? `${discCount} discs` : null,
     discColours.length ? discColours.join(' & ') : null,
     labelName,
     Number.isFinite(year) ? String(year) : null,
     album.date_added ? `Added ${formatDate(album.date_added)}` : null,
-  ].filter(Boolean).join(' · ');
+  ]).filter(Boolean).join(' · ');
   const bandArtists = album.artists && album.artists.length > 1 ? album.artists : [{ name: album.release_artist, uri_artist: album.uri_artist }];
-  const roomHero = !isBox && (
-    <>
-      {/* Pulled up under the sticky header (64px, 84px from md), which is see-through here. */}
-      <div className="relative -mt-16 md:-mt-[84px]">
+  const roomHero = (
+    <div className="relative -mt-16 md:-mt-[84px]">
+      {isBox ? (
+        <BoxTable
+          boxUri={album.uri_release}
+          boxTitle={title}
+          discs={boxDiscs}
+          selected={boxSelected}
+          onSelect={setBoxSelected}
+          bottomInset={bandInset}
+          tint={flood.flood}
+        />
+      ) : (
         <ReleaseRoom
           records={[
             {
@@ -1101,28 +987,34 @@ export function AlbumDetailPage() {
           bottomInset={bandInset}
           className="h-[clamp(460px,78svh,940px)] lg:h-[clamp(620px,96svh,1100px)]"
         />
-      {/* The credit sits on the room itself, on glass: no band of its own. */}
+      )}
       <section ref={bandRef} className="glass-band" style={{ '--band-tint': flood.flood } as React.CSSProperties}>
         <div className="mx-auto flex w-full max-w-[1640px] flex-col gap-4 px-5 pb-5 md:flex-row md:items-center md:gap-10 md:px-10 lg:px-14">
           <div className="min-w-0 flex-1">
             <p className="glass-sub t-mono m-0 text-[10px] uppercase leading-[1.5] tracking-[0.08em] md:text-[11px]">
               {pressingLine}
             </p>
-            <div className="room-title-box">
-              <FitTitle key={albumPath} max={96} min={20} fitHeight className="t-cond whitespace-nowrap leading-[0.9]">
-                {title}
-              </FitTitle>
-            </div>
-            <p className="m-0 flex min-w-0 items-baseline gap-x-3 truncate">
+            {isBox ? (
+              <div className="box-credit">
+                <h1 className={cn('t-cond m-0', title.length > 40 && 'box-long-title')}>{title}</h1>
+              </div>
+            ) : (
+              <div className="room-title-box">
+                <FitTitle key={albumPath} max={96} min={20} fitHeight className="t-cond whitespace-nowrap leading-[0.9]">
+                  {title}
+                </FitTitle>
+              </div>
+            )}
+            <p className={cn('m-0 flex min-w-0 items-baseline gap-x-3', isBox ? 'flex-wrap' : 'truncate')}>
               {bandArtists.map((artist, i) => (
                 <React.Fragment key={artist.uri_artist || artist.name}>
                   {i > 0 && <span aria-hidden className="t-mono opacity-60">/</span>}
-                  <Link to={artist.uri_artist} className="t-dispn shrink-0 text-[18px] hover:underline md:text-[22px]">
+                  <Link to={artist.uri_artist} className="t-dispn max-w-full shrink-0 text-[18px] hover:underline md:text-[22px]">
                     {isVarious(artist.name) ? VARIOUS_NAME : artist.name}
                   </Link>
                 </React.Fragment>
               ))}
-              <span className="t-mono truncate text-[11px] uppercase opacity-80 md:text-[12px]" aria-live="polite">
+              <span className={cn('t-mono text-[11px] uppercase opacity-80 md:text-[12px]', !isBox && 'truncate')} aria-live="polite">
                 {showScrobbleReadout
                   ? scenePhase === 'done'
                     ? scrobbleScene.successful === scrobbleScene.total
@@ -1131,12 +1023,22 @@ export function AlbumDetailPage() {
                     : nowRow
                       ? `Now · ${nowRow.position ? `${nowRow.position} ` : ''}${nowRow.name}`
                       : ''
-                  : cleanGenresList.slice(0, 3).join(' · ')}
+                  : cleanGenresList.slice(0, isBox ? 5 : 3).map((genre, i) => (
+                      <React.Fragment key={genre}>
+                        {i > 0 && ' · '}
+                        {isBox ? <Link to={`/albums/1?genre=${encodeURIComponent(genre)}`} className="hover:underline">{genre}</Link> : genre}
+                      </React.Fragment>
+                    ))}
               </span>
             </p>
             {heroNotes}
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+            {isBox && (
+              <a href="#tracklist" className="pill pill-solid" style={GLASS_TONE}>
+                View contents <ArrowDown size={18} aria-hidden />
+              </a>
+            )}
             {scrobbleButton}
             {serviceLinks.map(s => {
               const Brand = serviceIconFor(s.url);
@@ -1165,45 +1067,28 @@ export function AlbumDetailPage() {
           </div>
         </div>
       </section>
-      </div>
-    </>
+    </div>
   );
 
   return (
     <div style={{ background: flood.ground }} className="flood-surface -mb-24 pb-24">
-      {isBox ? (
-        <CoverHero
-          flood={flood}
-          splitAt="md"
-          art={
-            <BoxHeroArt
-              boxUri={album.uri_release}
-              boxTitle={title}
-              discs={boxDiscs}
-              selected={boxSelected}
-              onSelect={setBoxSelected}
-              flood={flood}
-            />
-          }
-        >
-          {heroText}
-        </CoverHero>
-      ) : (
-        roomHero
-      )}
+      {roomHero}
 
-      <div className={cn('mx-auto w-full max-w-[1640px] px-5 md:px-10 lg:px-14', isBox ? AFTER_HERO : 'pt-10 lg:pt-14')} style={{ color: 'var(--cream)' }}>
+      <div className="mx-auto w-full max-w-[1640px] px-5 pt-10 md:px-10 lg:px-14 lg:pt-14" style={{ color: 'var(--cream)' }}>
         {isBox && (
           <div className="mb-20">
             <BoxContents
               boxUri={album.uri_release}
               discs={boxDiscs}
-              selected={boxSelected}
+              selected={boxSelected ?? 0}
               onSelect={setBoxSelected}
               colours={colourMap}
               memberDiscs={boxMembers}
               boxFlood={flood}
               artist={album.release_artist}
+              accent={trackAccent}
+              spotifyIndex={spotifyTrackIndex}
+              artistPage={name => trackArtistPage(compilations, album.uri_release, name)}
             />
           </div>
         )}
@@ -1228,7 +1113,6 @@ export function AlbumDetailPage() {
                   discColour={flood.flood}
                   looks={looks}
                   spotifyIndex={spotifyTrackIndex}
-                  getDuration={getTrackDuration}
                   artistPage={name => trackArtistPage(compilations, album.uri_release, name)}
                 />
               </section>
@@ -1360,7 +1244,11 @@ export function AlbumDetailPage() {
 
         {moreByArtist.length > 0 && (
           <section className="mt-24">
-            <SectionHeading title={`More by ${album.release_artist}`} link={{ to: album.uri_artist, label: 'Artist page' }} />
+            <SectionHeading
+              title={`More by ${album.release_artist}`}
+              link={{ to: album.uri_artist, label: 'Artist page' }}
+              className="[&>h2]:[overflow-wrap:anywhere] max-sm:[&>h2]:text-[clamp(22px,6.8vw,34px)]"
+            />
             <div className="shelf-scroll -mx-5 mt-2 scroll-px-5 gap-6 px-5 pb-4 pt-6 md:-mx-10 md:scroll-px-10 md:px-10 lg:-mx-14 lg:scroll-px-14 lg:px-14">
               {moreByArtist.map(a => (
                 <RecordTile key={a.uri_release} album={a} palette={colourMap?.[a.uri_release]} meta={originalYear(a) ?? undefined} showArtist={false} className="w-[160px] shrink-0 md:w-[190px]" />
@@ -1559,7 +1447,6 @@ function Tracklist({
   discColour,
   looks,
   spotifyIndex,
-  getDuration,
   artistPage,
 }: {
   grouping: Grouping;
@@ -1568,7 +1455,6 @@ function Tracklist({
   /** The look of each disc, so each side's little record matches its LP. */
   looks: Array<VinylLook | null>;
   spotifyIndex: Map<string, string>;
-  getDuration: (t: Track) => string;
   /** A track artist's page (on a compilation), if they have one. */
   artistPage: (name: string) => string | null;
 }) {
@@ -1607,124 +1493,12 @@ function Tracklist({
                 side={side}
                 accent={accent}
                 spotifyIndex={spotifyIndex}
-                getDuration={getDuration}
                 artistPage={artistPage}
               />
             ))}
           </div>
         </div>
       ))}
-    </div>
-  );
-}
-
-/** A side's running time: m:ss, or h:mm:ss for a long CD. */
-function sideTime(ms: number) {
-  const s = Math.round(ms / 1000);
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const sec = String(s % 60).padStart(2, '0');
-  return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
-}
-
-/**
- * One side of the tracklist, set like the back of a sleeve: the side's letter large
- * in the page accent with its running time opposite, over a rule, then the rows with
- * dot leaders out to each track's time.
- */
-function TracklistSide({
-  side,
-  accent,
-  spotifyIndex,
-  getDuration,
-  artistPage,
-}: {
-  /** `title` is the side's own name ("The Ninth Wave"), set over its letter. */
-  side: { label: string; tracks: Track[]; title?: string };
-  accent: string;
-  spotifyIndex: Map<string, string>;
-  getDuration: (t: Track) => string;
-  artistPage: (name: string) => string | null;
-}) {
-  const rows = side.tracks.filter(t => t.position || t.duration_ms || t.name);
-  const { totalMs } = sideRuntime(rows);
-  const trackCount = rows.filter(t => !isSuiteRow(t) && !isHeadingRow(t)).length;
-  // "Side C" → the word small, the letter large.
-  const [, word, letter] = /^(\S+)\s+(\S+)$/.exec(side.label) ?? [null, '', side.label];
-
-  return (
-    <div className="flex min-w-0 flex-col gap-3" style={{ '--tl-accent': accent } as React.CSSProperties}>
-      {side.title && <h3 className="t-disp m-0 text-[20px] leading-tight md:text-[24px]">{side.title.replace(/^(LP|Disc)\s*(\d+)$/, '$1 $2')}</h3>}
-      {side.label && (
-        <div className="tl-side">
-          <h4 className="m-0 flex items-baseline gap-3">
-            {word && <span className="t-kicker text-[12px] text-[color:var(--cream-dim)]">{word}</span>}
-            <span className="t-disp text-[36px] leading-[0.8]" style={{ color: accent }}>{letter}</span>
-          </h4>
-          <span className="flex items-baseline gap-2.5">
-            {totalMs > 0 && <span className="t-dispn text-[22px] tabular-nums md:text-[26px]">{sideTime(totalMs)}</span>}
-            <span className="t-mono text-[11px] uppercase text-[color:var(--cream-dim)]">{trackCount} {trackCount === 1 ? 'track' : 'tracks'}</span>
-          </span>
-        </div>
-      )}
-      <ol className="m-0 list-none p-0">
-        {rows.map((track, i) => {
-          if (isSuiteRow(track)) {
-            // A suite heads its movements, which follow it with their own positions.
-            const duration = getDuration(track);
-            return (
-              <li key={i} className="flex items-baseline gap-4 px-2 pb-1 pt-4">
-                <span className="t-kicker flex-1" style={{ color: accent }}>{track.name}</span>
-                {duration && <span className="t-mono text-[12px] text-[color:var(--cream-dim)]">{duration}</span>}
-              </li>
-            );
-          }
-          if (isHeadingRow(track)) {
-            return (
-              <li key={i} className="t-kicker px-2 pb-1 pt-4" style={{ color: accent }}>
-                {track.name}
-              </li>
-            );
-          }
-          const spotifyId = spotifyIndex.get(normaliseTrackTitle(track.name));
-          const duration = getDuration(track);
-          return (
-            <li key={i} className="tl-track text-[16px] md:text-[17px]">
-              <span className="tl-pos t-mono text-[12px] font-bold">{track.position || track.track_number || i + 1}</span>
-              <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">
-                {spotifyId ? (
-                  <a href={`https://open.spotify.com/track/${spotifyId}`} target="_blank" rel="noopener noreferrer" className="underline-offset-4 hover:underline" title="Open on Spotify">
-                    {track.name}
-                  </a>
-                ) : (
-                  track.name
-                )}
-                {track.artists && track.artists.length > 0 && (
-                  <span className="ml-2 text-[13px] font-normal text-[color:var(--cream-dim)]">
-                    {track.artists.map((a, j) => {
-                      const page = artistPage(a.name);
-                      return (
-                        <React.Fragment key={`${a.name}-${j}`}>
-                          {j > 0 && ', '}
-                          {page ? (
-                            <Link to={page} className="underline decoration-1 underline-offset-4 hover:text-[color:var(--cream)]">
-                              {a.name}
-                            </Link>
-                          ) : (
-                            a.name
-                          )}
-                        </React.Fragment>
-                      );
-                    })}
-                  </span>
-                )}
-              </span>
-              <span className="tl-leader" aria-hidden />
-              {duration && <span className="t-mono text-[12px] tabular-nums text-[color:var(--cream-dim)]">{duration}</span>}
-            </li>
-          );
-        })}
-      </ol>
     </div>
   );
 }

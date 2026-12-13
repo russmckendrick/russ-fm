@@ -37,13 +37,17 @@ function keepTabletopProps(matte, width) {
 }
 
 for (const room of rooms) {
-  const base = `public/${room}-medium.webp`;
+  // The box table is a flat lay. Its covers are laid over an intact photo,
+  // so there are no green openings. The small leaf layer stays in front.
+  const table = room === 'release-rooms/box-table';
+  const base = `public/${room}-${table ? 'hi-res' : 'medium'}.webp`;
   const { width, height } = await sharp(base).metadata();
   const layers = await Promise.all([0, 1, 2].map(n => inspect(join(folder, room, n + '.png'), width / height)));
   const [back, middle, front] = layers.sort((a, b) => b.solid - a.solid);
-  if (middle.green > front.green) [layers[1], layers[2]] = [front, middle];
+  if (!table && middle.green > front.green) [layers[1], layers[2]] = [front, middle];
   const [, objects, near] = layers;
-  if (back.solid < 0.995 || near.green < 100 || objects.green > 50 || back.green > 50 || objects.solid < 0.001) {
+  const invalid = table ? near.solid < 0.001 || objects.solid > 0.5 : near.green < 100 || objects.green > 50 || back.green > 50;
+  if (back.solid < 0.995 || invalid || objects.solid < 0.001) {
     throw new Error(`Check the layers for ${room}: ${JSON.stringify(layers)}`);
   }
 
@@ -61,7 +65,7 @@ for (const room of rooms) {
     }
     matte[i * 4 + 3] = original[i] === 255 ? 255 - foreground[i] : 0;
   }
-  if (!holes || missing / holes > 0.04) throw new Error(`Foreground misaligned for ${room} (${missing}/${holes})`);
+  if (!table && (!holes || missing / holes > 0.04)) throw new Error(`Foreground misaligned for ${room} (${missing}/${holes})`);
 
   if (room === 'release-rooms/prog-art' || room === 'release-rooms/shelves') {
     keepTabletopProps(matte, w);

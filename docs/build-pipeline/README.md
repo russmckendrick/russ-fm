@@ -295,7 +295,10 @@ dist/
 
 The build copies `public/header-depth/` as supplied. When changing a room
 mask, [regenerate its layers](../frontend/index-headers.md#processing-a-decomposition)
-and include the changed WebPs with the converter update.
+and include the changed WebPs with the converter update. The
+[box set table](../frontend/release-room.md#box-set-table) uses an intact
+photo and a foreground mask made from the leaves. Include its static
+photo and all three depth files in the same deployment.
 
 ## Environment Variables
 

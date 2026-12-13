@@ -152,8 +152,9 @@ colour blend and backdrop blur every frame.
 ### Separated photographs
 
 `src/config/header-depth.json` lists the photos with real separated layers.
-It covers all ten index photos, fifteen listening rooms, fifteen artist
-walls and fifteen TV sets. Browse and the facet lists share the record fair.
+It covers all ten index photos, fifteen listening rooms, the
+[box set table](./release-room.md#box-set-table), fifteen artist walls and
+fifteen TV sets. Browse and the facet lists share the record fair.
 Plain filtered and paginated title bands move a reflection over the colour
 and keep the text fixed.
 
@@ -172,6 +173,10 @@ or the [home preview](http://localhost:5173/mockups/index-headers/motion.html?ho
 The comparison bar only appears in the mockup.
 
 ### Processing a decomposition
+
+The [box set table](./release-room.md#box-set-table) has its own instructions
+because its covers lie on top of the intact photo. For photos with openings,
+follow these steps.
 
 1. Start with the matching green-key photo from `assets/`. Use Nano Banana 3
    Layer Decomposition on FAL with its original aspect ratio. Ask for a clean

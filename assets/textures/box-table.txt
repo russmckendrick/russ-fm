@@ -1,0 +1,19 @@
+Built-in imagegen, 13 December 2026
+
+Use case: photorealistic-natural. Asset type: background plate for a vinyl record collector website, 2:1 wide landscape photograph, high resolution.
+A perfectly overhead, straight-down flat lay looking onto a large real midcentury dark walnut listening table. The entire central 72% of the image is EMPTY wood tabletop with beautifully detailed real wood grain running horizontally, subtle lived-in patina and faint use marks. No objects at all in that central zone. This is an empty stage for real album covers to be added by the website later. Frame it very sparingly with partially cropped-out music gear at the extreme edges only. Far left edge: a big pair of vintage black leather padded over-ear hi-fi headphones with silver metal headband resting on the desk, cut off by left border, coiled black cable curling naturally down towards bottom left. Far right: the cropped leftmost sliver of a vintage silver hi-fi turntable, a partial curved arc of a black vinyl LP with realistic specular highlights in the grooves and a small warm amber power light, mostly out of frame, only within the rightmost 14%. Top left corner a few leaves of a houseplant just intruding. No other props. High-end tactile editorial photography, inviting and atmospheric late afternoon natural light from upper left washing the rich brown wood. Beautiful soft diagonal shadows from a window frame crossing the wood, small patches of honey light, warm dark corners, very real film texture, subtle vignette, deep shadows. Zero perspective tilt, camera exactly parallel to the table. No album covers, no record sleeves, no text, no typography or branding, no people, no UI, no watermark.
+
+Nano Banana 3 Layer Decomposition via fal, 13 December 2026
+Input: box-table.png, 1200px-wide WebP at quality 72
+{
+  "layers": [
+    "Fully opaque walnut tabletop only, retaining exact existing wood grain and warm diagonal bands of window light and shadow. Seamlessly inpaint bare wood under every object. No headphones, cable, turntable or leaves.",
+    "Transparent middle plane with only the silver turntable and its record at the extreme right, the complete black headphones with their coiled cord at the extreme left and their contact shadows. No table or leaves.",
+    "Transparent foreground with only the close-up houseplant leaves from the upper left corner. Preserve each leaf and natural edge, do not include wood, headphones, cable or turntable."
+  ],
+  "num_layers": 3,
+  "aspect_ratio": "auto",
+  "resolution": "2K",
+  "thinking_level": "high",
+  "prompt": "Exactly three pixel-registered full-canvas layers for parallax, preserving the full 2:1 overhead photo. Keep framing, scale, crop, lighting and camera identical. Keep all objects precisely where they are, including all partially cropped edges. Recomposition must match the supplied image. Transparent layers must have real alpha. No new objects or text."
+}

@@ -331,28 +331,31 @@ hero's track count is the number of rows that get scrobbled.
 
 ## Box Set Discs (`src/lib/boxDiscs.ts`)
 
-Builds the "In this box" disc list for a box set page from the **box's own Discogs
-tracklist**, not from the member albums.
+`buildBoxDiscs` reads normalised `Track` rows from the box’s own Discogs
+listing. It returns the title, linked member, tracks and side keys for
+each section.
 
 ```typescript
-import { buildBoxDiscs, type BoxTrack } from '@/lib/boxDiscs';
+import { boxCoverSlots, boxSides, buildBoxDiscs } from '@/lib/boxDiscs';
 
-const discs = buildBoxDiscs(tracks as BoxTrack[], album.boxset_contents ?? []);
-// → [{ title, member, tracks, sides }, …]
+const discs = buildBoxDiscs(tracks, album.boxset_contents ?? []);
+const slots = boxCoverSlots(discs, selected);
+const sides = boxSides(discs[selected ?? 0].tracks);
 ```
 
-- Rows with no `position` are section headers; each header starts a disc and the positioned
-  rows after it are its tracks. Headers with no tracks are dropped. Suite rows (`type:
-  "index"`) have no position either but are songs: they stay in the current disc. Their
-  movements are sided by `basePosition()`.
-- Each section is linked to a `boxset_contents` member by title: exact normalised matches
-  first (so "Ziggy (2003 Mix)" cannot take the original's slot), then a looser match that
-  ignores bracketed text and allows prefixes. Each member is used once.
-- Sections with no member become generic discs (`member: null`); the page draws them with the
-  box cover and the header as the title.
-- Members the tracklist never mentions are appended with no tracks.
-- `sides` lists the side letters in box order (e.g. `["E", "F"]`), taken from the first
-  character of each position.
+- `isHeadingRow` starts a section. Empty sections are dropped before
+  linking. Tracks before the first heading or on a set without headings
+  stay together under **Full tracklist**. Suites stay with their movements.
+- The shelf and pressing colours share a matcher. It favours vinyl sides
+  over duplicate CD listings and tries exact titles before loose matches
+  within each pass. Each member can be used once. Unlinked sections borrow
+  the box art. Unmatched members follow the tracklist with no invented tracks.
+- `boxCoverSlots` returns indices for the centre, inner pair and outer pair.
+  A null slot holds the box itself. Selecting a later album moves the
+  visible group of four to include it.
+- `boxSides` groups adjacent tracks and reads a suite’s side from its first
+  movement. It preserves double letters and disc prefixes, so AA and AB
+  stay distinct and CD1-1 starts Disc 1.
 
 ### Inherited vinyl colours: `boxMemberDiscs(tracklist, formats, contents)`
 

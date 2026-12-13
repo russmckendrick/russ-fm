@@ -1,26 +1,32 @@
 import type { BoxsetContent } from '@/types/album';
 import { entryDiscColours, type FormatDetail } from '@/lib/vinylLook';
-import { basePosition, isSuiteRow } from '@/lib/tracklistRows';
-
-/** A tracklist row as it appears in the box set's own Discogs tracklist. */
-export interface BoxTrack {
-  name: string;
-  position?: string;
-  duration_ms?: number;
-  /** "heading" or "index" (a suite, which is a song, not an album). */
-  type?: string;
-  parent?: string;
-  artists?: Array<{ name: string }>;
-}
+import { basePosition, isHeadingRow, isSuiteRow, sidingPosition, type Track } from '@/lib/tracklistRows';
 
 export interface BoxDisc {
   /** Title from the box's section header (or the linked album's name). */
   title: string;
   /** Linked album in the collection, when the disc has its own page. */
   member: BoxsetContent | null;
-  tracks: BoxTrack[];
+  tracks: Track[];
   /** Side letters in box order, e.g. ["E", "F"]. */
   sides: string[];
+}
+
+/**
+ * Centre, inner left/right, outer left/right. Null is the box lid.
+ * Swap the chosen sleeve with the lid, moving to a new group of four
+ * for longer sets. Unlinked sections carry a title on the box artwork.
+ */
+export function boxCoverSlots(discs: BoxDisc[], selected: number | null): Array<number | null> {
+  const indices = discs.flatMap((disc, i) => disc.member || i === selected ? [i] : []);
+  const at = selected === null ? -1 : indices.indexOf(selected);
+  const start = Math.max(0, Math.min(indices.length - 4, Math.floor(at / 4) * 4));
+  const slots: Array<number | null> = [null, ...indices.slice(start, start + 4)];
+  if (at >= 0) {
+    slots[0] = selected;
+    slots[at - start + 1] = null;
+  }
+  return slots;
 }
 
 /**
@@ -47,67 +53,76 @@ const normNoParens = (s: string) => norm(s.replace(/\(.*?\)/g, ''));
  * (position-less rows) and link each to a member album where one exists.
  * Headers with no linked member become generic discs that borrow the box art.
  */
-export function buildBoxDiscs(tracklist: BoxTrack[], contents: BoxsetContent[]): BoxDisc[] {
-  const sections: Array<{ header: string; tracks: BoxTrack[] }> = [];
-  for (const t of tracklist) {
-    if (isSuiteRow(t)) {
-      if (sections.length) sections[sections.length - 1].tracks.push(t);
-    } else if (!t.position?.trim()) {
-      if (t.name?.trim()) sections.push({ header: t.name.trim(), tracks: [] });
-    } else if (sections.length) {
-      sections[sections.length - 1].tracks.push(t);
+export function buildBoxDiscs(tracklist: Track[], contents: BoxsetContent[]): BoxDisc[] {
+  const sections: Array<{ header: string; tracks: Track[] }> = [];
+  for (const track of tracklist) {
+    if (isHeadingRow(track)) {
+      if (track.name?.trim()) sections.push({ header: track.name.trim(), tracks: [] });
+    } else {
+      // A few sets have no album headings. Keep the tracks together, in order,
+      // rather than guessing the boundaries or losing the entire tracklist.
+      if (!sections.length) sections.push({ header: 'Full tracklist', tracks: [] });
+      sections[sections.length - 1].tracks.push(track);
     }
   }
 
-  const used = new Set<string>();
-  const matchFor = (header: string): BoxsetContent | null => {
-    const exact = contents.find(c => !used.has(c.uri_release) && norm(c.release_name) === norm(header));
-    if (exact) return exact;
-    const h = normNoParens(header);
-    return (
-      contents.find(c => {
-        if (used.has(c.uri_release)) return false;
-        const m = normNoParens(c.release_name);
-        return h === m || h.startsWith(m) || m.startsWith(h);
-      }) ?? null
-    );
-  };
-
-  // Exact matches first so "Ziggy (2003 Mix)" can't steal the original's slot.
-  const matches = new Map<number, BoxsetContent>();
-  sections.forEach((s, i) => {
-    const hit = contents.find(c => !used.has(c.uri_release) && norm(c.release_name) === norm(s.header));
-    if (hit) {
-      used.add(hit.uri_release);
-      matches.set(i, hit);
-    }
+  const albums = sections.filter(s => s.tracks.length).map(s => ({
+    ...s,
+    keys: [...new Set(s.tracks.map(t => sideKey(basePosition(t))).filter((key): key is string => !!key))],
+  }));
+  const found = matchSections(albums, contents);
+  const discs: BoxDisc[] = albums.map(({ header, tracks, keys }, index) => {
+    const member = contents.find(c => found.get(c.uri_release) === index) ?? null;
+    return { title: member?.release_name.trim() || header, member, tracks, sides: keys };
   });
-  sections.forEach((s, i) => {
-    if (matches.has(i)) return;
-    const hit = matchFor(s.header);
-    if (hit) {
-      used.add(hit.uri_release);
-      matches.set(i, hit);
-    }
-  });
-
-  const discs: BoxDisc[] = sections
-    .filter(s => s.tracks.length > 0)
-    .map((s) => {
-      const i = sections.indexOf(s);
-      const member = matches.get(i) ?? null;
-      const sides = [...new Set(s.tracks.map(t => basePosition(t).charAt(0)).filter(c => /[A-Z]/i.test(c)))];
-      return { title: member ? member.release_name.trim() : s.header, member, tracks: s.tracks, sides };
-    });
-
-  // Linked members the box tracklist never mentioned still belong in the box.
-  contents
-    .filter(c => !used.has(c.uri_release))
-    .forEach(c => discs.push({ title: c.release_name.trim(), member: c, tracks: [], sides: [] }));
-
+  for (const member of contents) {
+    if (!found.has(member.uri_release)) discs.push({ title: member.release_name.trim(), member, tracks: [], sides: [] });
+  }
   return discs;
 }
 
+/** Group adjacent tracks without conflating AA with AB, or a CD with side C. */
+export function boxSides(tracks: Track[]) {
+  const groups: Array<{ label: string; tracks: Track[] }> = [];
+  tracks.forEach((track, i) => {
+    const position = sidingPosition(tracks, i);
+    const side = sideKey(position);
+    const cd = /^(?:CD)?(\d+)[.-]\d+/i.exec(position);
+    const label = side ? `Side ${side}` : cd ? `Disc ${cd[1]}` : 'Tracks';
+    const last = groups[groups.length - 1];
+    if (last?.label === label) last.tracks.push(track);
+    else groups.push({ label, tracks: [track] });
+  });
+  return groups;
+}
+
+/** The shelf and the inherited pressing colours must agree about each linked album. */
+function matchSections(albums: { header: string; keys: string[] }[], contents: BoxsetContent[]) {
+  // Match each member to a section, preferring sections with vinyl sides so "LP 1: Slayed?
+  // (Brown Vinyl)" wins over the CD copy titled "Slayed?".
+  const used = new Set<number>();
+  const found = new Map<string, number>();
+  const passes: Array<(h: string, m: string, keyed: boolean) => boolean> = [
+    (h, m, keyed) => keyed && norm(h) === norm(m),
+    (h, m, keyed) => keyed && fuzzy(h, m),
+    // "Black Sabbath Vol 4" for a section titled "Vol. 4"; only where the sides say it is vinyl.
+    (h, m, keyed) => keyed && normNoParens(h).length >= 4 && normNoParens(m).includes(normNoParens(h)),
+    (h, m) => norm(h) === norm(m),
+    (h, m) => fuzzy(h, m),
+  ];
+  for (const pass of passes) {
+    for (const member of contents) {
+      if (found.has(member.uri_release)) continue;
+      const i = albums.findIndex((sec, k) => !used.has(k) && pass(sec.header, member.release_name, sec.keys.length > 0));
+      if (i !== -1) {
+        used.add(i);
+        found.set(member.uri_release, i);
+      }
+    }
+  }
+
+  return found;
+}
 
 /** A row of the box's own detail JSON tracklist (Discogs `title`, or `name` once mapped). */
 export interface BoxTracklistRow {
@@ -124,8 +139,9 @@ export interface BoxTracklistRow {
  * positions ("1", "1-4", "CD1-1") have no side.
  */
 function sideKey(position: string | null | undefined): string | null {
-  const m = /^(?:([A-Z0-9]+)[-.])?([A-Z]{1,2})\d*$/i.exec((position ?? '').trim());
-  return m ? `${m[1] ?? ''}${m[2]}`.toUpperCase() : null;
+  const m = /^(?:([A-Z0-9]+)[-.])?([A-Z]{1,2})(?:\d.*)?$/i.exec((position ?? '').trim());
+  if (!m || /^CD\d/i.test(position ?? '')) return null;
+  return `${m[1] ?? ''}${m[2]}`.toUpperCase();
 }
 
 /**
@@ -188,29 +204,7 @@ export function boxMemberDiscs(
     for (let s = 0; s < disc.sides && next < order.length; s++) discOfSide.set(order[next++], i);
   });
 
-  // Match each member to a section, preferring sections with vinyl sides so "LP 1: Slayed?
-  // (Brown Vinyl)" wins over the CD copy titled "Slayed?".
-  const used = new Set<number>();
-  const found = new Map<string, number>();
-  const passes: Array<(h: string, m: string, keyed: boolean) => boolean> = [
-    (h, m, keyed) => keyed && norm(h) === norm(m),
-    (h, m, keyed) => keyed && fuzzy(h, m),
-    // "Black Sabbath Vol 4" for a section titled "Vol. 4"; only where the sides say it is vinyl.
-    (h, m, keyed) => keyed && normNoParens(h).length >= 4 && normNoParens(m).includes(normNoParens(h)),
-    (h, m) => norm(h) === norm(m),
-    (h, m) => fuzzy(h, m),
-  ];
-  for (const pass of passes) {
-    for (const member of contents) {
-      if (found.has(member.uri_release)) continue;
-      const i = albums.findIndex((sec, k) => !used.has(k) && pass(sec.header, member.release_name, sec.keys.length > 0));
-      if (i !== -1) {
-        used.add(i);
-        found.set(member.uri_release, i);
-      }
-    }
-  }
-
+  const found = matchSections(albums, contents);
   for (const [uri, i] of found) {
     const section = albums[i];
     let colours: Array<string | null> = [];

@@ -67,7 +67,7 @@ Scale titles to the longest word in condensed type so long album names never ove
 | `.chip` | Genre/facet pill coloured by a representative sleeve. |
 | `.shelf-scroll` | Horizontal rows that scroll without a visible scrollbar. |
 
-Page-specific pieces built on these: `BoxHeroArt` / `BoxContents` (`src/components/album/BoxSet.tsx`) and `BrowseHeader` / `FacetFan` / `FacetCard` (`src/components/browse/BrowseHeader.tsx`). See [components.md](./components.md).
+Page-specific pieces built on these: `BoxTable` / `BoxContents` (`src/components/album/BoxSet.tsx`) and `BrowseHeader` / `FacetFan` / `FacetCard` (`src/components/browse/BrowseHeader.tsx`). See [components.md](./components.md).
 
 Data: use `loadCollection()` / `useCollection()` from `src/lib/collection.ts` (cached) instead of fetching `collection.json` per page, and `loadDetailJson()` for per-release / per-artist JSON. Images always go through `src/lib/image-utils.ts` (`hi-res` for heroes, `medium` for tiles, `avatar` for artist avatars). Years go through `originalYear()` / `originalDecade()` from `src/lib/releaseYear.ts` for anything that orders, groups, filters or labels records by year; never read `date_release_year` directly, as it is often the reissue date.
 
@@ -75,7 +75,7 @@ Data: use `loadCollection()` / `useCollection()` from `src/lib/collection.ts` (c
 
 - **Home** uses the rotating listening room above a paginated shelf of additions with date stickers. Most collected artists, genre bins, facts, random picks and browse by colour follow.
 - **Album** uses a listening room above a compact tracklist with amber side letters and positions. The liner notes share the page background and the amber heading colour. The release details sit above the centre label in the sidebar, which moves below the main column under 1280px.
-- **Box set**: the box cover (thick edge) as the hero with its discs fanned out behind; an "In this box" selector whose panel takes the selected album's colour, tracklist and scrobble. Discs come from the box's own tracklist section headers (`buildBoxDiscs` in `src/lib/boxDiscs.ts`); ones without a linked album are shown as generic sleeves using the box cover.
+- **Box set** uses the [listening table](./release-room.md#box-set-table) and a glass credit with a wrapping title. The numbered sleeves in **In this box** select the front cover and a side-by-side view of the pressing and tracklist on the page ground.
 - **Artist** uses the poster wall above a shelf of records, grouped by title and original year when multiple copies match. The full biography sits beside the artist photo on desktop and below it on mobile.
 - **Albums** uses the same wooden rails between the run dividers. Colour sort keeps the edge-to-edge wall.
 - **Browse** uses five record bins with direct links under their dividers. See [Pages](./pages.md) for the selection rules.

@@ -3,7 +3,7 @@
 The album page and the home page open on a listening room: a photo of a
 room with the record's sleeve on a stand and the record playing on a
 turntable, the room tinted with the sleeve's flood, and the credit on a
-glass band over the bottom of the photo. Box sets keep the cover hero (`CoverHero` + `BoxHeroArt`).
+glass band over the bottom of the photo. Box sets with linked albums share this band.
 
 The [header motion](./index-headers.md#header-motion) keeps the sleeve,
 vinyl and 3D arm together. In all fifteen rooms, the background moves
@@ -12,6 +12,31 @@ plant move with the cabinet so their bases stay aligned as the room pans.
 The scrobble canvas follows the turntable to keep its origin on the spindle.
 Box sets move the cover and its fan together. The glass band and controls
 stay in place.
+
+## Box set table
+
+`BoxTable` in `src/components/album/BoxSet.tsx` draws a top-down view of a
+walnut table. Its 2:1 photo and [depth layers](./index-headers.md#separated-photographs)
+share one crop. The covers sit above the photo, so the fan can grow on a
+phone and change with the selection. The bottom inset comes from
+`useGlassBand`, leaving space for a long title. The table has no stand
+or spindle coordinates and stays out of the home page’s room rotation.
+
+The original and prompts live in `assets/textures/box-table.{png,txt}`.
+To rebuild the static photo, run the following from the repository root.
+
+```bash
+node -e "require('sharp')('assets/textures/box-table.png').webp({quality:88}).toFile('public/release-rooms/box-table-hi-res.webp')"
+```
+
+Use Nano Banana 3 Layer Decomposition at the original aspect ratio. Keep
+the walnut as the opaque background, the headphones and turntable on a
+transparent layer, and the leaves in the foreground. Save the three PNGs
+in `<staging>/release-rooms/box-table/` as `0.png`, `1.png` and `2.png`.
+Then run `node scripts/process-header-depth.mjs <staging> release-rooms/box-table`.
+The converter recognises the leaves by their smaller opaque area and
+uses them to mask the moving layers. Reduced motion loads just the static
+photo and the real covers.
 
 ## How it is drawn
 

@@ -70,3 +70,20 @@ export function sideRuntime(rows: Array<TracklistRowShape & { name?: string }>):
   });
   return { totalMs, timed };
 }
+
+/** A normalised track shared by album and box set tracklists. */
+export interface Track {
+  track_number?: number;
+  name: string;
+  duration_ms?: number;
+  position?: string;
+  /** "heading" or "index" (a suite); plain tracks have none. See lib/tracklistRows. */
+  type?: string;
+  /** The suite a movement belongs to. */
+  parent?: string;
+  artists?: Array<{
+    name: string;
+    discogs_id?: string;
+    spotify_id?: string;
+  }>;
+}

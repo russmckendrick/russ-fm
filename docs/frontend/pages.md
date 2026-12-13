@@ -15,7 +15,7 @@ This document covers the route-level page components in russ.fm.
 |-------|-----------|
 | `/` | `ReleaseRoom` rotating through the latest additions → Latest additions shelf → Most collected (taped prints) → Genres (bin dividers) → By the numbers (random /stats facts pinned under sleeves) → Random picks → Browse by colour strip. |
 | `/albums/:page` | `Albums` title with the count in dim type (with `sort=colour`, a compact title and colour-family paint chips that jump through the wall) → sort pills (incl. Colour) → format chips → search + Genre / Year pill selects → `RecordTile` grid (each month or letter `RunDivider` opens a new row), or the colour wall when `sort=colour` → pill pager. |
-| `/album/:slug` | `ReleaseRoom` (the record's listening room) with the credit on a glass band over it → Other copies when available → Tracklist by side → Sleeve notes → Listen → Videos → artist bios → details sidebar → More by the artist → Similar albums. Box sets swap in the box hero and an "In this box" section. |
+| `/album/:slug` | `ReleaseRoom` (the record's listening room) with the credit on a glass band over it → Other copies when available → Tracklist by side → Sleeve notes → Listen → Videos → artist bios → details sidebar → More by the artist → Similar albums. Linked box sets use the listening table and an "In this box" section. |
 | `/artist/:slug` | Poster wall and facts → On the shelf with grouped copies → Full biography → Also appears on → Similar artists. |
 | `/artists/:page` | `Artists` title with count → search + sort pills → A–Z strip → `ArtistCard` print grid with letter (A–Z) or month (Latest added) dividers, or a ranked list (Most records) → pill pager. |
 | `/search?q=…` | `Search` title with count → search field → All / Albums / Artists pills → `SearchResults` grid. |
@@ -238,20 +238,14 @@ Boxset members are excluded. Data comes from `useCollection()` and
 
 **Route:** `/album/:slug`
 
-The page background is the sleeve's own dark (`flood.ground`) and the
-hero is the flood colour, which the nav also takes. Accents below the hero
-(links, kickers, track numbers) use `flood.glow`, the flood lifted to 3:1
-on the ground.
+The page uses the sleeve’s dark ground. The navigation starts transparent
+over the photo. The credit and actions share a glass band at its base.
 
-**Hero** — the record's listening room (`ReleaseRoom`, see
-[release room](./release-room.md)): the sleeve on a stand, the pressing
-(disc 1, `discLooks`) playing on the turntable, and the "Scrobbled" stamp
-(`HeroSticker`, `showAdded={false}`) on the sleeve from `md` up after a
-scrobble. The added date ends the pressing line in the glass band ("Added 8
-Nov 2026"); box sets put it at the end of the hero's kicker row. Box sets keep the cover
-hero (`CoverHero` + `BoxHeroArt`) with the full text column.
+**Hero** — a record opens in a [listening room](./release-room.md) with
+the sleeve on a stand and the pressing on the turntable. A box with
+linked albums opens on the [listening table](./release-room.md#box-set-table).
 
-**Band** (one row in the flood):
+**Record credit**
 
 - Format / discs / pressing colours / label / original year / country, then
   the title in a one-line box (`.room-title-box`), then the artists and the
@@ -382,22 +376,24 @@ year first, labelled with that year) and **Similar
 albums**, ranked by `getRelatedAlbumsForAlbum` from shared clean genres,
 excluding the same artist.
 
-**Box set view.** When the album has `boxset_contents`:
+**Box set view.** Releases with `boxset_contents` use the following layout.
+Releases with only a Box Set format keep the regular album view.
 
-- The hero art is `BoxHeroArt`: the box cover with a thick edge and its
-  discs fanned out behind it. The hero shows the number of albums instead
-  of a scrobble button.
-- An "In this box" section (`BoxContents`) sits above the main column.
-  The discs come from `buildBoxDiscs()` in `src/lib/boxDiscs.ts`, which
-  splits the **box's own tracklist** at its section headers (rows with no
-  position) and links each section to a member album by title. Sections
-  with no member page become generic discs drawn with the box cover and
-  the section title; members the tracklist never mentions are appended.
-- Selecting a disc (in the fan or the tab row) updates a panel in that
-  album's flood colour with its sleeve and disc, tracks grouped by side,
-  a scrobble button for that disc and a link to its album page.
-- The normal tracklist is hidden; "About this record" becomes "About this
-  box set".
+- The box starts in the centre of the table with up to four member sleeves.
+  The glass band wraps the title and lists the set size, track count, running
+  time when known, label, year and date added. **View contents** jumps
+  to the same `#tracklist` target as the links in Release details.
+- Select a sleeve on the table or in **In this box** to bring that album to
+  the front and show its tracks below. Click the centre cover to jump to
+  the picker. Selecting the outer box restores the opening view.
+- The numbered sleeves scroll in one row. Previous and next wrap at the
+  ends. With the row focused, Left, Right, Home and End select albums.
+  The chosen sleeve stays in view. The panel offers **Open album** for
+  linked releases and a scrobble action for the selected tracks.
+- The panel shares `TracklistSide` with regular albums, including side
+  times, credits and links. It uses [the box’s tracklist](./utilities.md#box-set-discs-srclibboxdiscsts)
+  and pressing colours. Bonus sections without a member use the box artwork
+  with the section title. The liner notes follow under **About this box set**.
 
 **Data Source:** the shared collection from `useCollection()` for the
 hero, artists, box contents and related records, plus the release's detail

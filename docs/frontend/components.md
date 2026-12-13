@@ -80,7 +80,7 @@ frantic at that size; the scrobble scene's `spin-45` is unchanged. Each disc's o
 ### Sleeve, Vinyl, Sticker
 
 - `Sleeve` — `src`, `alt`, optional `shrinkwrap`, `loading`, `srcSet`,
-  `sizes`, `children` (overlays such as the box set "From the box" band).
+  `sizes`, `children` (overlays such as the title on an unlinked box set sleeve).
   Uses `handleImageError` for fallbacks.
 - `Vinyl` — `label` (centre-label colour, usually the sleeve's dark
   background swatch), `look` (a `VinylLook`: the disc body, pattern, groove
@@ -216,11 +216,14 @@ list comes from `buildBoxDiscs()` in [`src/lib/boxDiscs.ts`](./utilities.md#box-
 
 | Component | Props | Role |
 |-----------|-------|------|
-| `BoxHeroArt` | `boxUri`, `boxTitle`, `discs`, `selected`, `onSelect`, `flood` | Hero art: the box cover with a thick stacked edge and its albums fanned out behind it (the selected one pulled out); the added date is in the hero's kicker row. Each fanned sleeve is a button that selects that disc. |
-| `BoxContents` | `boxUri`, `discs`, `selected`, `onSelect`, `colours`, `boxFlood`, `artist` | "In this box" section: a tab row of sleeves and a panel in the selected album's flood colour with its sleeve and disc, tracklist grouped by side, a scrobble button for that disc and an "Open album page" link when the disc has its own page. |
+| `BoxTable` | `boxUri`, `boxTitle`, `discs`, `selected`, `onSelect`, `bottomInset`, `tint` | Places the box and up to four member covers on the [listening table](./release-room.md#box-set-table). |
+| `BoxContents` | `boxUri`, `discs`, `selected`, `onSelect`, `colours`, `boxFlood`, `artist`, `memberDiscs`, `accent`, `spotifyIndex`, `artistPage` | Numbered sleeve tabs and one panel with the pressing, tracks and actions for the selected album. |
+| `TracklistSide` | `side`, `accent`, `spotifyIndex`, `artistPage` | Shared side heading and track rows for both kinds of album page. Lives in `TracklistSide.tsx`. |
 
-Discs with no linked album page use the box cover with a "From the box"
-band and the section header as their title.
+`AlbumDetailPage` owns the selection. On arrival, `null` puts the box
+in front and shows the first tracklist. An explicit selection of index
+zero brings the first sleeve forward too. The panel remounts on a change
+so scrobble progress stays with the album it belongs to.
 
 ## Albums components (`src/components/albums/`)
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boxMemberDiscs, type BoxTracklistRow } from "../boxDiscs";
+import { boxCoverSlots, boxMemberDiscs, boxSides, buildBoxDiscs, type BoxTracklistRow } from "../boxDiscs";
 import type { FormatDetail } from "../vinylLook";
 import type { BoxsetContent } from "@/types/album";
 
@@ -22,6 +22,53 @@ const vinyl = (text: string | null, colour: string | null, qty = 1, descriptions
 });
 
 const coloursOf = (map: Map<string, Array<string | null>>, name: string) => map.get(member(name).uri_release);
+
+describe("box set contents", () => {
+  it("leads with the box until a sleeve is chosen, including the first and last albums", () => {
+    const discs = buildBoxDiscs([], Array.from({ length: 9 }, (_, i) => member(`Record ${i}`)));
+    expect(boxCoverSlots(discs, null)).toEqual([null, 0, 1, 2, 3]);
+    expect(boxCoverSlots(discs, 0)).toEqual([0, null, 1, 2, 3]);
+    expect(boxCoverSlots(discs, 1)).toEqual([1, 0, null, 2, 3]);
+    expect(boxCoverSlots(discs, 8)).toEqual([8, 5, 6, 7, null]);
+  });
+
+  it("includes a selected bonus section without filling the fan with duplicate box covers", () => {
+    const discs = buildBoxDiscs([{ name: "Bonus" }, { name: "One", position: "C1" }], [member("Album")]);
+    expect(boxCoverSlots(discs, null)).toEqual([null, 1]);
+    expect(boxCoverSlots(discs, 0)).toEqual([0, null, 1]);
+  });
+
+  it("keeps every side separate when the lettering passes Z, restarts or switches to CD", () => {
+    const tracks = ["Z1", "AA1", "AA2", "AB1", "1-A1", "2-A1", "CD1-1", "CD2-1", "3-1"]
+      .map(position => ({ name: "Track", position }));
+    expect(boxSides(tracks).map(g => g.label)).toEqual([
+      "Side Z", "Side AA", "Side AB", "Side 1A", "Side 2A", "Disc 1", "Disc 2", "Disc 3",
+    ]);
+  });
+
+  it("keeps a suite with its movements and ignores empty headers when linking albums", () => {
+    const rows = [
+      { name: "First", type: "heading" },
+      { name: "LP 1: First (Red Vinyl)", type: "heading" },
+      { name: "Suite", type: "index" },
+      { name: "Opening", parent: "Suite", position: "A-I" },
+      { name: "Finale", parent: "Suite", position: "A-II" },
+      { name: "First", type: "heading" },
+      { name: "Bonus", position: "CD1-1" },
+    ];
+    const discs = buildBoxDiscs(rows, [member("First"), member("Second")]);
+    expect(discs.map(d => d.member?.release_name)).toEqual(["First", undefined, "Second"]);
+    expect(boxSides(discs[0].tracks)).toEqual([{ label: "Side A", tracks: rows.slice(2, 5) }]);
+    expect(discs[1].sides).toEqual([]);
+  });
+
+  it("retains unsplit tracklists without assigning songs to arbitrary member albums", () => {
+    const tracks = [{ name: "One", position: "A1" }, { name: "Two", position: "B1" }];
+    const discs = buildBoxDiscs(tracks, [member("First"), member("Second")]);
+    expect(discs[0]).toMatchObject({ member: null, tracks, sides: ["A", "B"] });
+    expect(discs.slice(1).map(d => d.title)).toEqual(["First", "Second"]);
+  });
+});
 
 describe("boxMemberDiscs", () => {
   it("gives each album the discs that play its sides, per-disc colours included", () => {
