@@ -7,8 +7,11 @@ glass band over the bottom of the photo. Box sets with linked albums share this 
 
 The [header motion](./index-headers.md#header-motion) keeps the sleeve,
 vinyl and 3D arm together. In all fifteen rooms, the background moves
-independently of the foreground. The `prog-art` lava lamp and the `shelves`
-plant move with the cabinet so their bases stay aligned as the room pans.
+independently of the foreground. Tabletop objects move with the cabinet
+so their bases stay aligned as the room pans. These include the `prog-art`
+lava lamp, the `shelves` plant, the `pop` cassette deck and plant, and the
+`soul-funk` lamp and plant. The neon star in `pop` stays with the plant
+because its cable runs behind the leaves.
 The scrobble canvas follows the turntable to keep its origin on the spindle.
 Box sets move the cover and its fan together. The glass band and controls
 stay in place.

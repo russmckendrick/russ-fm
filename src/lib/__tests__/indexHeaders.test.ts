@@ -25,6 +25,27 @@ describe('separated header artwork', () => {
     expect(alpha.every(value => value === 0)).toBe(true);
   });
 
+  it.each([
+    {
+      room: 'pop',
+      fixed: { deck: [900, 385], feet: [764, 496], tabletop: [1120, 478], leaf: [1206, 395], pot: [1370, 440], base: [1390, 527] },
+      wall: [1283, 412], artwork: [920, 160],
+    },
+    {
+      room: 'soul-funk',
+      fixed: { globe: [155, 355], lampBase: [155, 525], leaf: [1240, 285], pot: [1480, 470], base: [1480, 562] },
+      wall: [1360, 323], artwork: [1100, 130],
+    },
+  ])('keeps the $room tabletop props out of the moving layers', async ({ room, fixed, wall, artwork }) => {
+    const alpha = (name: 'mask' | 'middle') => sharp('public' + getHeaderDepthUrl('release-rooms', room, name))
+      .resize(1536).extractChannel('alpha').raw().toBuffer();
+    const [mask, middle] = await Promise.all([alpha('mask'), alpha('middle')]);
+    const sample = ([x, y]: number[]) => [mask[y * 1536 + x], middle[y * 1536 + x]];
+    for (const [prop, point] of Object.entries(fixed)) expect(sample(point), prop).toEqual([0, 0]);
+    expect(sample(wall), 'wall between leaves').toEqual([255, 0]);
+    expect(sample(artwork), 'poster or disco ball').toEqual([255, 255]);
+  });
+
   for (const family of Object.keys(sources) as HeaderFamily[]) {
     it(`includes every photo in ${family}`, () => {
       expect([...depth[family]].sort()).toEqual([...sources[family].ids].sort());

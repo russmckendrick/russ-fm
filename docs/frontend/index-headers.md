@@ -203,8 +203,16 @@ existing medium photo. Rerun this step after replacing a source photo.
 The site needs no FAL connection at runtime.
 
 Check objects that cross the back edge of a table at wide screen sizes.
-The `prog-art` lava lamp and `shelves` plant extend below that edge, so
-the converter keeps the left side of each original listening room visible
-and fades into the moving background on the clear wall above the sleeve.
-If either photo changes, recheck the fade at both ends of the pan and
-update the prop bounds in `src/lib/__tests__/indexHeaders.test.ts`.
+The converter keeps the left side of `prog-art` and `shelves` visible and
+fades into the moving background on the clear wall above the sleeve.
+
+In `pop` and `soul-funk`, the middle layer contains cutouts of objects
+that sit on the cabinet. The converter keeps the posters and disco ball
+inside `middleBounds` and transfers the remaining silhouettes to the
+foreground mask. This leaves the wall visible through gaps in the plants.
+The `pop` mask also follows the rear edge of the tabletop to keep the
+cassette deck's feet and shadow visible.
+
+If a decomposition changes, recheck the cuts in 1536px mask coordinates
+and verify both ends of the pan and the scrolled view. Check the prop
+positions in `src/lib/__tests__/indexHeaders.test.ts` against the new photo.

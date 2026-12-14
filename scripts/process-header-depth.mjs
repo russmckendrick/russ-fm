@@ -36,6 +36,14 @@ function keepTabletopProps(matte, width) {
   }
 }
 
+// Only the posters and disco ball stay on these middle planes. The cuts
+// run through transparent space at 1536px. Keep the neon star with the
+// plant because its cable disappears behind the leaves.
+const middleBounds = {
+  'release-rooms/pop': { width: 1184, height: 312 },
+  'release-rooms/soul-funk': { width: 1240, height: 248 },
+};
+
 for (const room of rooms) {
   // The box table is a flat lay. Its covers are laid over an intact photo,
   // so there are no green openings. The small leaf layer stays in front.
@@ -56,6 +64,22 @@ for (const room of rooms) {
   const w = 1536, h = Math.round(w * height / width);
   const alpha = file => sharp(file).resize(w, h, { fit: 'fill' }).ensureAlpha().extractChannel('alpha').raw().toBuffer();
   const [foreground, original] = await Promise.all([alpha(near.file), alpha(base)]);
+  const moving = middleBounds[room];
+  if (moving) {
+    // Transfer just the silhouettes so the wall still moves between leaves.
+    const props = await alpha(objects.file);
+    for (let i = 0; i < props.length; i++) {
+      if (i >= moving.height * w || i % w >= moving.width) foreground[i] = Math.max(foreground[i], props[i]);
+    }
+  }
+  if (room === 'release-rooms/pop') {
+    // The decomposition also lost the back strip of the table, including
+    // the cassette deck's feet and shadow. Follow the original rear edge.
+    const surface = await sharp(Buffer.from(`<svg width="${w}" height="${h}" xmlns="http://www.w3.org/2000/svg">
+      <path d="M690 479 H735 L1070 470 L1190 467 H1300 L1439 490 L1476 524 V550 H690 Z"/>
+    </svg>`)).extractChannel('alpha').raw().toBuffer();
+    for (let i = 0; i < surface.length; i++) foreground[i] = Math.max(foreground[i], surface[i]);
+  }
   const matte = Buffer.alloc(w * h * 4, 255);
   let missing = 0, holes = 0;
   for (let i = 0; i < foreground.length; i++) {
@@ -73,8 +97,16 @@ for (const room of rooms) {
 
   const dest = join('public/header-depth', room);
   await mkdir(dest, { recursive: true });
+  const layerWidth = 1920;
   const convert = (file, name, quality) => {
-    const image = sharp(file).resize(1920);
+    const image = sharp(file).resize(layerWidth);
+    if (moving && name === 'middle') {
+      // Remove the duplicate props without shifting the remaining artwork.
+      const scale = layerWidth / w;
+      const width = Math.round(moving.width * scale), height = Math.round(moving.height * scale);
+      image.extract({ left: 0, top: 0, width, height });
+      image.extend({ right: layerWidth - width, bottom: Math.round(h * scale) - height, background: 'transparent' });
+    }
     if (room === 'index-headers/coloured' && name === 'middle') {
       // The six pegs above the discs were also included in the middle
       // plane. Keep only the originals attached to the records.
