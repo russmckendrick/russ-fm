@@ -424,6 +424,16 @@ if (existsSync('node_modules/.cache/assets/og/og-image.png')) {
 
 **Note:** The workflow copies `dist/og-image.png` to `public/og-image.png` before the worker build runs, ensuring the freshly generated OG image is included in the Vite build automatically.
 
+### Public catalogue access
+
+Vite copies `public/_headers` to `dist-worker/_headers`. Cloudflare serves matching static assets before the Worker runs. The rule allows credential-free browser reads of `/collection.json` from any origin, including `https://8bitrecord.store`. It does not change CORS for the API or any other asset.
+
+After deployment, verify the response includes `Access-Control-Allow-Origin: *` with a GET request.
+
+```sh
+curl -fsS -D - -o /dev/null -H 'Origin: https://8bitrecord.store' https://russ.fm/collection.json
+```
+
 ### Worker Handler
 
 **File:** `_worker.js`
