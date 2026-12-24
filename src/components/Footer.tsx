@@ -1,14 +1,15 @@
 import { useMemo } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { appConfig } from "@/config/app.config";
-import { PillLink, Vinyl } from "@/components/player";
+import { HeroRecord, PillLink } from "@/components/player";
 import { useFloodValue } from "@/components/player/flood-context";
 import { vinylLook } from "@/lib/vinylLook";
 import { useAlbumColorMap } from "@/hooks/useAlbumColors";
 import { excludeBoxsetMembers } from "@/lib/boxsets";
 import { useCollection } from "@/lib/collection";
 import { shuffleLink, SHUFFLE_PATH } from "@/lib/shuffleLink";
-import { floodFor, GROUND, inkOn } from "@/lib/sleeveColour";
+import { getAlbumImageFromData, getHeaderDepthUrl } from "@/lib/image-utils";
+import { floodFor, GROUND } from "@/lib/sleeveColour";
 
 const COLUMNS = [
   {
@@ -47,7 +48,6 @@ export function Footer() {
   const year = new Date().getFullYear();
   const { pathname } = useLocation();
   const { flood, cover, vinyl } = useFloodValue();
-  const look = useMemo(() => vinylLook(vinyl), [vinyl]);
   const { albums: raw } = useCollection();
   const colourMap = useAlbumColorMap();
 
@@ -61,12 +61,15 @@ export function Footer() {
       artists: new Set(albums.map((a) => a.release_artist)).size,
       since: first ? new Date(first).toLocaleString("en-GB", { month: "long", year: "numeric" }) : null,
       strip: recent.slice(0, STRIP).map((a) => floodFor(colourMap?.[a.uri_release]).flood),
+      latest: recent[0],
       latestFlood: recent[0] ? floodFor(colourMap?.[recent[0].uri_release]).flood : null,
     };
   }, [raw, colourMap]);
 
-  // The big record carries the same sleeve as the logo. Without one its label
-  // follows the page colour, and plain pages borrow the latest addition's.
+  const latest = summary?.latest;
+  const sleeve = cover || (latest && getAlbumImageFromData(latest.uri_release));
+  const pressing = cover ? vinyl : latest?.vinyl_colours?.[0];
+  const look = useMemo(() => vinylLook(pressing), [pressing]);
   const discLabel = flood !== GROUND ? flood : summary?.latestFlood ?? "var(--neutral-flood)";
 
   return (
@@ -77,72 +80,82 @@ export function Footer() {
         ))}
       </div>
 
-      <span
-        className="spin-lazy pointer-events-none absolute -bottom-[160px] -right-[120px] block h-[340px] w-[340px] md:-bottom-[260px] md:-right-[150px] md:h-[560px] md:w-[560px] lg:-bottom-[330px] lg:-right-[170px] lg:h-[760px] lg:w-[760px]"
-        aria-hidden
-      >
-        <Vinyl label={discLabel} cover={cover} look={look} spin={false} className="vinyl-lit inset-0">
-          {!cover && (
-            <span
-              className="t-disp -mt-[46%] text-[11px] tracking-[-0.04em] md:text-[18px] lg:text-[24px]"
-              style={{ color: discLabel.startsWith("#") ? inkOn(discLabel) : "var(--ground)" }}
-            >
+      <img
+        className="footer-shelves"
+        src={getHeaderDepthUrl("release-rooms", "shelves", "back")}
+        alt=""
+        loading="lazy"
+        decoding="async"
+      />
+
+      <div className="relative mx-auto grid max-w-[1640px] items-center gap-12 px-5 py-12 md:px-10 lg:grid-cols-[52%_1fr] lg:gap-0 lg:px-14 lg:py-16">
+        <div className="flex flex-col gap-10">
+          <div className="flex flex-col gap-5">
+            <Link to="/" className="t-disp self-start text-[min(14vw,108px)] tracking-[-0.045em] lg:text-[min(7vw,110px)]">
               russ.fm
-            </span>
-          )}
-        </Vinyl>
-      </span>
-
-      <div className="relative mx-auto flex w-full max-w-[1640px] flex-col gap-12 px-5 pb-56 pt-14 md:gap-14 md:px-10 md:pb-16 md:pt-20 lg:px-14">
-        <div className="flex flex-col gap-5">
-          <Link to="/" className="t-disp self-start text-[64px] tracking-[-0.045em] md:text-[124px]">
-            russ.fm
-          </Link>
-          {summary && (
-            <span className="t-mono text-[12px] font-bold uppercase text-[color:var(--cream-dim)] md:text-[13px]">
-              {summary.records.toLocaleString()} records · {summary.artists.toLocaleString()} artists
-              {summary.since && <> · collecting since {summary.since}</>}
-            </span>
-          )}
-        </div>
-
-        <div className="flex flex-col gap-10 sm:flex-row sm:flex-wrap sm:gap-x-16 md:max-w-[62%] lg:max-w-none lg:gap-x-[72px]">
-          <nav aria-label="Footer" className="grid grid-cols-2 gap-x-12 gap-y-10 sm:flex sm:gap-12">
-            {COLUMNS.map((column) => (
-              <div key={column.title} className="flex flex-col gap-3.5">
-                <span className="t-kicker text-[color:var(--cream-dim)]">{column.title}</span>
-                <ul className="flex flex-col gap-2.5">
-                  {column.links.map((item) => (
-                    <li key={item.href}>
-                      <Link
-                        {...(item.href === SHUFFLE_PATH ? shuffleLink(pathname) : { to: item.href })}
-                        className="text-[17px] font-bold opacity-90 hover:opacity-100"
-                      >
-                        {item.label}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </nav>
-          <div className="flex flex-col gap-3.5">
-            <span className="t-kicker text-[color:var(--cream-dim)]">Elsewhere</span>
-            <ul className="flex flex-wrap gap-2.5 sm:flex-col sm:items-start">
-              {footer.links.external.items.map((item) => (
-                <li key={item.href}>
-                  <PillLink to={item.href} size="sm" className="border-[color:var(--cream-rule)]">
-                    {item.label}
-                  </PillLink>
-                </li>
-              ))}
-            </ul>
+            </Link>
+            {summary && (
+              <span className="t-mono text-[12px] font-bold uppercase text-[color:var(--cream-dim)] md:text-[13px]">
+                {summary.records.toLocaleString()} records · {summary.artists.toLocaleString()} artists
+                {summary.since && <> · collecting since {summary.since}</>}
+              </span>
+            )}
           </div>
+
+          <div className="grid grid-cols-2 gap-y-8 sm:grid-cols-[1fr_1.3fr_1fr_auto]">
+            <nav aria-label="Footer" className="contents">
+              {COLUMNS.map((column) => (
+                <div key={column.title} className="flex flex-col gap-3.5">
+                  <span className="t-kicker text-[color:var(--cream-dim)]">{column.title}</span>
+                  <ul className="flex flex-col gap-2.5">
+                    {column.links.map((item) => (
+                      <li key={item.href}>
+                        <Link
+                          {...(item.href === SHUFFLE_PATH ? shuffleLink(pathname) : { to: item.href })}
+                          className="text-[17px] font-bold opacity-90 hover:opacity-100"
+                        >
+                          {item.label}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </nav>
+            <div className="flex flex-col gap-3.5">
+              <span className="t-kicker text-[color:var(--cream-dim)]">Elsewhere</span>
+              <ul className="flex flex-col items-start gap-2.5">
+                {footer.links.external.items.map((item) => (
+                  <li key={item.href}>
+                    <PillLink to={item.href} size="sm" className="border-[color:var(--cream-rule)]">
+                      {item.label}
+                    </PillLink>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+
+          <span className="text-[13px] text-[color:var(--cream-dim)]">
+            Data from Discogs, Last.fm, Spotify and Apple Music · © {year}
+          </span>
         </div>
 
-        <span className="text-[13px] text-[color:var(--cream-dim)]">
-          Data from Discogs, Last.fm, Spotify and Apple Music · © {year}
-        </span>
+        {sleeve && (
+          <div className="footer-sleeve pointer-events-none" aria-hidden>
+            <HeroRecord
+              src={sleeve}
+              alt=""
+              labelColour={discLabel}
+              labelCover={sleeve}
+              looks={[look]}
+              discOut={56}
+              spinning={false}
+              eager={false}
+              className="spin-lazy"
+            />
+          </div>
+        )}
       </div>
     </footer>
   );

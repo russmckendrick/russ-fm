@@ -389,7 +389,48 @@ body {
   background: var(--mark-tick, var(--ground));
 }
 
-/* The footer's big record turns slower than the logo. */
+/* Fade the listening room into the page colour behind the footer links. */
+.footer-shelves {
+  position: absolute;
+  inset: 6px 0 0 auto;
+  width: 72%;
+  height: calc(100% - 6px);
+  object-fit: cover;
+  opacity: .72;
+  mask-image: linear-gradient(to right, transparent, black 62%);
+}
+.footer-sleeve {
+  width: 58%;
+  margin-left: 10%;
+  rotate: -7deg;
+}
+@media (max-width: 1023px) {
+  .footer-shelves {
+    inset: auto 0 0;
+    width: 100%;
+    height: min(90vw, 540px);
+    mask-image: linear-gradient(transparent, black 70%);
+  }
+  .footer-sleeve {
+    width: min(56vw, 340px);
+    margin: 0 auto 0 calc(50% - min(43vw, 260px));
+  }
+}
+@keyframes footer-rise {
+  from { translate: 0 18%; }
+  to { translate: 0 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .footer-sleeve {
+      animation: footer-rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 100%;
+    }
+  }
+}
+
+/* The footer's record turns slower than the logo. */
 .spin-lazy .vinyl-grooves {
   animation: spin-33 5s linear infinite;
 }

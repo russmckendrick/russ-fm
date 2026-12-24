@@ -390,11 +390,13 @@ Dark-ground footer: a colour strip from the last 40 additions along the
 top, a large `russ.fm` wordmark with record / artist counts and the date
 collecting started, link columns (Collection, Browse, More), pills for the
 external links in `appConfig.footer.links.external` and a data-sources and
-copyright line. A large record turns slowly (`.spin-lazy`) off the
-bottom-right corner; it carries the same sleeve as the logo, or on plain
-pages the page flood (else the latest addition's) with `russ.fm` printed on
-the label. It uses `.vinyl-lit` so it stands off the ground. The footer sits on the
-page's tinted `--ground`. Counts exclude box-set members and count artists the way the
+copyright line. The footer reuses the listening room’s shelves backdrop and
+`HeroRecord`. The sleeve and slowly turning record match the page artwork
+and pressing, falling back to the latest addition on pages without artwork.
+The backdrop fades into the page’s tinted `--ground`. Below 1024px the
+record sits below the links. Where view timelines are available, the sleeve
+rises into place on scroll. Reduced motion disables the rise and spin.
+Counts exclude box-set members and count artists the way the
 Stats page does.
 
 ### Logo (`src/components/Logo.tsx`)
