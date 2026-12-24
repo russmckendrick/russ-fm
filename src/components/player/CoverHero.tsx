@@ -31,7 +31,7 @@ export const AFTER_HERO = 'pt-24 lg:pt-36';
  */
 export function CoverHero({ flood, art, artClassName, splitAt = 'lg', children, className }: CoverHeroProps) {
   const box = useRef<HTMLElement>(null);
-  const motion = useHeaderMotion(box);
+  const motion = useHeaderMotion(box, 'scroll');
   const fromMd = splitAt === 'md';
   return (
     <section

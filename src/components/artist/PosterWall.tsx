@@ -61,7 +61,7 @@ function layout(wall: ArtistWall, w: number, fullH: number, zoom: number, inset:
  */
 export function PosterWall({ wall, photo, photoPosition, onPhotoError, name, sleeves, tint, topInset, bottomInset = 0, zoom = 1.06, className }: PosterWallProps) {
   const box = useRef<HTMLDivElement>(null);
-  const motion = useHeaderMotion(box);
+  const motion = useHeaderMotion(box, 'shallow');
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   // The wall shows once its photo has decoded and the poster's photo has
   // loaded (or failed), so neither shows without the other.

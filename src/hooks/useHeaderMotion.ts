@@ -18,7 +18,7 @@ function followMouse(room: HTMLElement) {
       }
       pointer = null;
     }
-    const blend = 1 - Math.exp(-Math.max(0, now - last) / 55);
+    const blend = 1 - Math.exp(-Math.max(0, now - last) / 275);
     last = now;
     const settled = Math.max(Math.abs(targetX - x), Math.abs(targetY - y)) < 0.002;
     x = settled ? targetX : x + (targetX - x) * blend;
@@ -57,9 +57,7 @@ function followMouse(room: HTMLElement) {
 }
 
 // Match exit-crossing 0% to 100% on engines without named view timelines.
-// The TV picture is outside the header, so it needs the same progress.
 function followScroll(room: HTMLElement) {
-  const player = room.classList.contains('tv-header') ? document.querySelector<HTMLElement>('.tv-layer') : null;
   let frame = 0;
   let previous = -1;
   function measure() {
@@ -69,7 +67,6 @@ function followScroll(room: HTMLElement) {
     if (progress === previous) return;
     previous = progress;
     room.style.setProperty('--room-exit', String(progress));
-    player?.style.setProperty('--room-exit', String(progress));
   }
   function schedule() {
     if (!frame) frame = requestAnimationFrame(measure);
@@ -85,23 +82,22 @@ function followScroll(room: HTMLElement) {
     window.removeEventListener('scroll', schedule);
     window.removeEventListener('resize', schedule);
     room.style.removeProperty('--room-exit');
-    player?.style.removeProperty('--room-exit');
   };
 }
 
-export function useHeaderMotion(box: RefObject<HTMLElement | null>, enabled = true) {
+export function useHeaderMotion(box: RefObject<HTMLElement | null>, mode: 'subtle' | 'shallow' | 'scroll' | false = 'subtle') {
   const reduced = usePrefersReducedMotion();
-  const active = enabled && !reduced;
+  const active = reduced ? false : mode;
   useLayoutEffect(() => {
     const room = box.current;
     if (!active || !room) return;
-    const stopMouse = followMouse(room);
+    const stopMouse = active === 'subtle' ? followMouse(room) : undefined;
     const native = getComputedStyle(room).getPropertyValue('view-timeline-name');
     const stopScroll = native && native !== 'none' ? undefined : followScroll(room);
     return () => {
-      stopMouse();
+      stopMouse?.();
       stopScroll?.();
     };
   }, [active, box]);
-  return active ? { 'data-room-motion': '' } : undefined;
+  return active ? { 'data-room-motion': active } : undefined;
 }

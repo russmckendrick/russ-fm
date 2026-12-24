@@ -34,7 +34,7 @@ function Preview() {
   const { pathname } = useLocation();
   const current = pathname.startsWith('/tv/') && pathname !== '/tv/guide' ? '/tv' : pathname;
   const navigate = useNavigate();
-  const [mode, setMode] = useState('Full');
+  const [mode, setMode] = useState('Subtle');
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
   const active = reduced ? 'Still' : mode;
 
@@ -50,7 +50,7 @@ function Preview() {
         </select>
         {reduced ? <span>Reduced motion</span> : (
           <div role="group" aria-label="Effect">
-            {['Still', 'Scroll', 'Full'].map(name => (
+	    {['Still', 'Scroll', 'Subtle'].map(name => (
               <button key={name} type="button" aria-pressed={active === name}
                 onClick={() => setMode(name)}>{name}</button>
             ))}

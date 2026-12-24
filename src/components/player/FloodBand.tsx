@@ -26,7 +26,7 @@ interface FloodBandProps {
  */
 export function FloodBand({ flood, children, className, innerClassName, glass }: FloodBandProps) {
   const box = useRef<HTMLDivElement>(null);
-  const motion = useHeaderMotion(box, !glass);
+  const motion = useHeaderMotion(box, !glass && 'scroll');
   if (glass) {
     return (
       <div className={cn('glass-band glass-band-straddle', className)} style={{ '--band-tint': flood?.top ?? 'transparent' } as CSSProperties}>

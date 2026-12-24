@@ -1,19 +1,13 @@
 /* Preview the site styles directly. Disable individual effects for comparison. */
-[data-preview="Still"] [data-room-motion] :is(.artist-wall-layer, .release-room-layer, .release-room-sky, .box-hero-art),
-[data-preview="Still"] .tv-header[data-room-motion] > :not(.tv-screen-slot),
-[data-preview="Still"] .tv-header[data-room-motion] .tv-screen,
-[data-preview="Still"] #main-content:has(.tv-header[data-room-motion]) ~ .tv-layer[data-mode="page"]:not(:fullscreen) {
+[data-preview="Still"] [data-room-motion] :is(.artist-wall-layer, .release-room-layer, .release-room-sky, .box-hero-art) {
   animation: none;
   transform: none;
 }
-[data-preview]:not([data-preview="Full"]) .header-depth,
-[data-preview]:not([data-preview="Full"]) .artist-wall-layer::after,
-[data-preview]:not([data-preview="Full"]) [data-room-motion]::before {
+[data-preview="Still"] .header-depth,
+[data-preview="Still"] [data-room-motion]::before {
   display: none;
 }
-[data-preview]:not([data-preview="Full"]) [data-room-motion] .box-hero-art,
-[data-preview]:not([data-preview="Full"]) [data-room-motion] > :is(.release-room-layer, .release-room-sky, .artist-wall-layer) {
-  scale: none;
+[data-preview="Scroll"] .header-depth img {
   translate: none;
 }
 

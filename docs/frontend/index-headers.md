@@ -135,14 +135,27 @@ The live headers use `useHeaderMotion` and `src/styles/header-motion.css`.
 The stationary room defines a CSS view timeline. Where named timelines or
 the exit range are unavailable, the hook measures the fraction of the room
 above the viewport on scroll and resize. Both paths use the same distances.
-As the header leaves the viewport,
-the foreground moves down inside the crop by up to 23% of the room height
-(184px maximum), or 14% below 768px. The photo, shade, links and tags stay
-together. The navigation and glass band follow their usual layout. Mouse
-and trackpad pointer events update `--room-look` and `--room-rise` locally.
-The hook reads the latest pointer position once per frame. The animation
-eases towards it, returns to centre on exit and stops when settled. Touch
-uses scrolling alone.
+
+As the header leaves the viewport, the foreground moves down inside the
+crop. The photo, shade, links and tags stay together. The navigation and
+glass band follow their usual layout. The two masked layers add a little
+more travel behind the foreground.
+
+| Scene | Foreground | Back | Middle |
+| --- | --- | --- | --- |
+| Index rooms | 14%, capped at 128px | min(8svh, 96px) | min(4svh, 48px) |
+| Listening rooms | 16%, capped at 176px | min(10svh, 144px) | min(5svh, 72px) |
+| Both below 768px | 10% | 40px | 20px |
+| Artist walls, /artists and /shuffle | 4%, capped at 24px | 12px | 6px |
+| TV | Stationary cabinet and screen within the crop | 12px | 6px |
+
+Cover and box artwork travel 12px on scroll. Only the subtle mode (index
+and listening rooms and the box table) follows a mouse or trackpad. The
+hook reads the latest pointer position once per frame, eases towards it
+with a 275ms time constant and recentres on exit. The back moves up to
+5px horizontally and 2px vertically, the middle half that. Foreground
+links never follow the pointer. Shallow scenes (artist walls, Shuffle and
+TV), plain bands, standalone covers and touch input use scrolling alone.
 
 The main photo gets priority over the two decorative depth images.
 Moving rooms use a translucent wash and a gradient behind the title so
@@ -160,9 +173,8 @@ and keep the text fixed.
 
 `HeaderDepth` positions the new background and middle distance over the
 original keyed photo. A fixed mask leaves the foreground and every live
-opening clear. The new planes settle into place when loaded. They move at
-different speeds on both axes, with up to 2.9% horizontal travel for the
-back and 1.8% for the middle. The original photo remains visible if either
+opening clear. The two layers fade in at a fixed scale, without an opening
+zoom. The original photo remains visible if either
 image or the mask fails. Reduced motion skips the extra requests and
 movement. The tests compare the manifest with all four scene lists and
 check that every mask leaves the original openings clear.
@@ -170,7 +182,8 @@ check that every mask leaves the original openings clear.
 To compare scenes, run `pnpm run dev` and open the
 [header preview](http://localhost:5173/mockups/index-headers/motion.html)
 or the [home preview](http://localhost:5173/mockups/index-headers/motion.html?home).
-The comparison bar only appears in the mockup.
+The mockup compares Still, Scroll (depth without pointer movement) and
+Subtle (the live settings for each scene).
 
 ### Processing a decomposition
 

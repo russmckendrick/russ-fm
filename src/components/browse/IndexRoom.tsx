@@ -34,7 +34,7 @@ interface IndexRoomProps {
  */
 export function IndexRoom({ room, renderSlot, slotClassName, renderOver, tint, topInset, bottomInset = 0, onLoaded, className }: IndexRoomProps) {
   const box = useRef<HTMLDivElement>(null);
-  const motion = useHeaderMotion(box);
+  const motion = useHeaderMotion(box, room === 'artists' || room === 'shuffle' ? 'shallow' : 'subtle');
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   // The photo shows once it has decoded, so the slots never show without it.
   const [loaded, setLoaded] = useState(false);

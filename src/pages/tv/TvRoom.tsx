@@ -79,7 +79,7 @@ function layout(room: Room, w: number, fullH: number, zoom: number, inset: numbe
  */
 export function TvRoom({ room, header, tint, screen, picture, slotRef, zoom = 1, topInset = 0, bottomInset = 0, className }: TvRoomProps) {
   const box = useRef<HTMLDivElement>(null);
-  const motion = useHeaderMotion(box, !!header);
+  const motion = useHeaderMotion(box, header ? 'shallow' : false);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
 
   useLayoutEffect(() => {
