@@ -1,0 +1,33 @@
+[package]
+name = "scrapper-desktop"
+version = "0.1.0"
+edition = "2024"
+description = "Scrapper as a macOS app: the record collection, its enrichment and its upkeep in one window"
+publish = false
+
+[[bin]]
+name = "scrapper-desktop"
+path = "src/main.rs"
+
+[features]
+# Lets a script click, type and take pictures of the app (GPUI_KIT_DRIVER=stdin). Development only.
+driver = ["gpui-kit/driver"]
+
+[dependencies]
+scrapper = { path = ".." }
+# Pinned: GPUI is young, and the Kit brings the exact GPUI it was made for.
+gpui-kit = "=1.2.0"
+anyhow = "1"
+chrono = "0.4"
+clap = { version = "4", features = ["derive"] }
+futures = "0.3"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+mimalloc = { version = "0.1", default-features = false }
+serde = "1"
+serde_json = { version = "1", features = ["preserve_order"] }
+tokio = { version = "1", features = ["rt-multi-thread", "sync"] }
+unicode-normalization = "0.1"
+
+[dev-dependencies]
+gpui-kit = { version = "=1.2.0", features = ["test-support"] }
+tempfile = "3"

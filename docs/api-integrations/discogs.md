@@ -15,7 +15,7 @@ subsequent lookup need the same header.
    Use `discogs.username` or `DISCOGS_USERNAME` for collection lookups. Environment variables
    override the file, including when set to an empty string.
 3. Restart the process after changing its configuration. Run `scrapper test` or check
-   **Services** in the web UI. Inspect the Discogs result, since unconfigured services
+   **Services** in the app. Inspect the Discogs result, since unconfigured services
    are skipped. The probe reads one collection item or uses a release when no username is set.
 
 ```json
@@ -29,8 +29,8 @@ subsequent lookup need the same header.
 
 ### Adding an endpoint
 
-Use [`DiscogsService`](../../scrapper/src/services/discogs.rs) from the CLI, TUI,
-web jobs and [`discogs-sub`](../backend/discogs-sub.md). Inside the service, use
+Use [`DiscogsService`](../../scrapper/src/services/discogs.rs) from the command line, the
+app's jobs and [`discogs-sub`](../backend/discogs-sub.md). Inside the service, use
 `self.get(path, query)` for every request, including retries and pagination.
 It adds `Authorization: Discogs token=…` and fails locally if the token is missing.
 Never fall back to anonymous access, put the token in a URL or log the header.
@@ -223,7 +223,7 @@ both the year (`master_year_of`) and the master's `videos[]` (`videos_of`, which
 reads a release payload). The master's videos cover every edition, so there are usually
 far more of them than on one pressing.
 
-`process_release` and the detail editor's Discogs refresh store the results as
+`process_release` and the editor's Discogs refresh store the results as
 `raw_data.discogs.master_id` / `master_year` / `master_videos`, beside the release's own
 full `videos` objects. Stored values are reused while the master is unchanged.
 Missing master videos are filled by `scrapper backfill-videos --masters`; older rows are filled by

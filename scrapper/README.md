@@ -1,21 +1,20 @@
 # scrapper
 
-A cohesive Rust music-collection enrichment tool that runs as a local **web UI** by default,
-an interactive **TUI** (`--tui`) and a **headless CLI** for automation. It replaced the original Python implementation, reuses the
+A Rust music-collection enrichment tool: a **macOS app**, Scrapper, for working on the collection,
+and a **command line**, `scrapper`, for automation. It replaced the original Python implementation, reuses the
 same data assets verbatim, and preserves the static data contract the React frontend in `public/`
 depends on.
 
 ## Why
 
 The original Python tool grew over years into multiple entry points (`main.py`, `run_web.py`,
-a pile of `tools/*` scripts) and a parallel FastAPI web admin. This Rust binary consolidates all
-of that into one executable with a single, consistent interface.
+a pile of `tools/*` scripts) and a parallel FastAPI web admin. This Rust version puts all
+of that in one library with an app and a command line on top.
 
 ## Design
 
-- **One binary, three faces.** No arguments → serves the web UI and opens the browser
-  ([docs](../docs/backend/web-ui.md)); `--tui` → the terminal UI. A subcommand → runs that
-  command headlessly (`scrapper collection --resume`) for cron/CI.
+- **One library, two faces.** Scrapper.app ([docs](../docs/backend/desktop-app.md)) and the
+  `scrapper` command run the same code; `scrapper collection --resume` suits cron/CI.
 - **Reuse, don't re-fetch.** The 358MB `collection_cache.db`, `discogs_cache/`, `config.json`,
   `album_matching_filters.json`, and `secrets/` are copied in as-is. The SQLite schema is
   unchanged from the Python tool.
@@ -34,19 +33,19 @@ of that into one executable with a single, consistent interface.
 
 ```
 src/
-  main.rs        Entry point: web UI when bare (--tui for the TUI), CLI dispatch otherwise
+  main.rs        Entry point of the command line
   config.rs      config.json + env-var overrides + secrets resolution
   db.rs          rusqlite/r2d2 layer over collection_cache.db (schema unchanged)
   sanitize.rs    Folder-name sanitizer (verified port) + filename helpers
   logging.rs     tracing setup
   util.rs        Timestamps and small helpers
   cli/           clap command surface (all commands + flags)
-  ops/           Command implementations shared by CLI and TUI
+  ops/           Command implementations shared by the command line and the app
   services/      API clients (Discogs, Apple Music, Spotify, Last.fm, Wikipedia,
                  TheAudioDB, Perplexity) with rate limiting
   output/        JSON writer, image manager, collection generator
-  tui/           ratatui app, screens, detail views, modals, runners
-  web/           axum web UI server: API, jobs + SSE, artwork (frontend in ../web/)
+  workbench/     What the app shows and does: reads, editing, jobs, checks, artwork
+desktop/         Scrapper.app (GPUI): its screens, icon and bundle script
 tests/
   sanitizer_corpus.rs   Gate: every existing public/ folder must be reproducible
   json_fidelity.rs      Gate: regenerated JSON matches public/ semantically
@@ -55,8 +54,7 @@ tests/
 ## Commands
 
 ```
-scrapper                       # launch the web UI (opens the browser)
-scrapper --tui                 # launch the TUI
+scrapper                       # list the commands
 scrapper status                # database + processing status
 scrapper db search <release|artist> <query>
 scrapper db list <releases|artists> [--limit N] [--sort date_added|title|year|name]
@@ -85,15 +83,14 @@ Run `scrapper --help` or `scrapper <command> --help` for the full flag set.
 
 ## Build, install & run
 
-Install once so `scrapper` is on your `PATH` and works from any directory:
+Install the command and the app together:
 
 ```
 ./install.sh
 ```
 
-This runs `cargo install --path . --force` (binary → `~/.cargo/bin/scrapper`) and writes a
-central pointer at `~/.config/scrapper/config.json` (`{ "root": "<this folder>" }`). The binary
-discovers its real `config.json` + database + secrets via that pointer, so `scrapper status`
+This installs `scrapper` to `~/.cargo/bin`, copies Scrapper.app to `/Applications` (replacing the
+one there, so quit it first) and writes a central pointer at `~/.config/scrapper/config.json` (`{ "root": "<this folder>" }`). Both find their real `config.json` + database + secrets via that pointer, so `scrapper status`
 works from anywhere. Re-run `./install.sh` after pulling changes to rebuild.
 
 Config discovery order: `--config <path>` → `./config.json` (in-folder dev) → the central
@@ -104,7 +101,8 @@ For local development without installing:
 ```
 cargo build
 cargo run -- status          # uses ./config.json from this folder
-cargo test && cargo clippy
+cargo run -p scrapper-desktop  # the app
+cargo test --workspace && cargo clippy --workspace --all-targets
 ```
 
 Requires `config.json` (copy `config.example.json`) plus the data assets (`collection_cache.db`,
@@ -119,9 +117,8 @@ artist releases, catalogue searches, master versions and boxset discovery. Set
 environment that starts the process. The environment takes precedence. Set
 `discogs.username` for collection lookups. Keep credentials out of Git and logs.
 
-Run `scrapper test` or use **Services** in the web UI to check the Discogs result. After
-changing credentials or installing a fix, stop the running server with Ctrl-C and start
-`scrapper` again. Reopening the browser reuses the running process.
+Run `scrapper test` or use **Services** in the app to check the Discogs result. After
+changing credentials, quit the app and open it again.
 
 When adding an endpoint, put it in [`DiscogsService`](src/services/discogs.rs) and call
 `self.get(path, query)`. The client sends `Authorization: Discogs token=…`, paces calls
@@ -168,42 +165,15 @@ the DB has moved on (ids assigned, albums re-matched, videos backfilled), not se
 | `backfill-original-years` (Discogs master year → `year_original`) | ✅ done |
 | `backfill-formats` (Discogs `formats[].text` → `format_details` / `vinyl_colours`) | ✅ done |
 | `backfill-fanart` (TheAudioDB fanart → `{slug}-fanart01.jpg` …) | ✅ done |
-| `upscale` (Upscayl / Real-ESRGAN, plus the web UI's Images tab) | ✅ done |
-| ratatui TUI (dashboard, browsers, live probes, live collection) | ✅ done |
+| `upscale` (Upscayl / Real-ESRGAN, and the app's Images side) | ✅ done |
+| Scrapper.app (browse, edit, arrivals, gaps, box sets, every command) | ✅ done |
 
-All commands and the interactive TUI are implemented.
-
-### TUI
-
-Running `scrapper --tui` launches the interactive TUI: a home menu into a
-**Dashboard** (DB + artist-enrichment stats with gauges), searchable **Releases** and **Artists**
-browsers (with `✓`/`·` enrichment badges and Enter-to-open **detail** drill-downs), a **Boxsets**
-browser, live **service probes**, a **Collection** runner, and an **Enrich artists** runner. Both runners process a
-configurable number of items (editable with digits or `↑/↓`) in the background with a progress
-gauge and a step-by-step log. When a release *or artist* has more than one Apple Music / Spotify /
-Discogs candidate, a **modal match-picker** pauses the run so you can choose (`↑/↓` select, `Enter`
-confirm, `Esc` skip). From an artist's detail view, press `e` to enrich just that one artist.
-The **Boxsets** screen splits box-set releases that have album section headers into
-*Unprocessed*, *Processed* and *Single release* views (`Tab` cycles): `Enter` on an unprocessed
-box runs boxset discovery (the `release --boxset` workflow with modal pickers), `Ctrl+F`
-refetches the box first, `Ctrl+X` flags it as a single album in a box edition (moving it to the
-Single release view, where `Ctrl+X` moves it back), and on a processed box `Enter` opens its
-detail while `Ctrl+R` re-runs discovery.
-Every background run opens a full-screen **processing page** (what is being processed, spinner,
-gauge, full log) that the pickers overlay and return to; it stays up with the summary until
-`Esc`, and `Esc` mid-run hides it while the run continues.
-Keys: type to search, `↑/↓` move, `Enter` open detail / run, `Tab` switch boxset view, `r`
-run/re-probe, `e` enrich (artist detail), `Esc` back, `q` quit.
-
-**`scrapper collection --interactive` drops straight into this TUI**, pre-set to process the
-first N releases (from `--to`/`--limit`) — interactive enrichment *is* the TUI experience, with
-modal match-pickers and live feedback. Non-interactive `collection` stays headless; CLI
-`release --interactive` prompts inline on the terminal.
+### Enriching a release
 
 Each release is enriched across Discogs, Apple Music, Spotify, Last.fm and **Wikipedia** (artist
-bio), and — interactively — **Perplexity**: the description modal shows what's being described,
-lets you add free-text context, and (re)generate before accepting. (TheAudioDB is artist-only;
-it's used by the `artist` command.) The feedback line reports each service's result.
+bio). In the app, or with `--interactive`, you choose between the matches and can have
+**Perplexity** write the description: add context, generate, and accept it or go without.
+(TheAudioDB is artist-only; it's used by the `artist` command.)
 
 ### Services
 

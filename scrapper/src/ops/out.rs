@@ -1,5 +1,5 @@
-//! Where command output goes. On the CLI it's stdout; inside a web UI job it's that job's log,
-//! with `--interactive` prompts routed to the browser. A tokio task-local [`Console`] carries
+//! Where command output goes. On the CLI it's stdout; inside one of the app's jobs it's that
+//! job's log, with `--interactive` prompts shown in the app. A tokio task-local [`Console`] carries
 //! the redirection, so the same command code serves both without threading a sink through
 //! every function: ops write with [`say!`](crate::say) instead of `println!`.
 
@@ -63,7 +63,7 @@ pub fn progress(done: usize, total: usize) {
     }
 }
 
-/// `println!` for ops: stdout on the CLI, the job log inside a web UI job.
+/// `println!` for ops: stdout on the CLI, the job log inside one of the app's jobs.
 #[macro_export]
 macro_rules! say {
     () => {

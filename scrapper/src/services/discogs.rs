@@ -16,7 +16,7 @@ const USER_AGENT: &str = "MusicCollectionManager/1.0";
 const REQUEST_INTERVAL: Duration = Duration::from_secs(1);
 const RATE_WINDOW: Duration = Duration::from_secs(60);
 
-// Each web job constructs its own Services. Share the 60/min budget and any server
+// Each job constructs its own Services. Share the 60/min budget and any server
 // cooldown across jobs, without allowing a fresh burst every time a job starts.
 static NEXT_REQUEST: Mutex<Option<Instant>> = Mutex::const_new(None);
 

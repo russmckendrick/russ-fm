@@ -71,9 +71,9 @@ flowchart TB
 
 ### Backend
 - **Language**: Rust
-- **Interface**: `scrapper` binary: web UI (default), TUI (`--tui`) and CLI
+- **Interface**: Scrapper.app for macOS (GPUI), and the `scrapper` command line
 - **Database**: SQLite
-- **Install**: `cd scrapper && ./install.sh` (installs to `~/.cargo/bin`, runs from any directory)
+- **Install**: `cd scrapper && ./install.sh` (the command to `~/.cargo/bin`, the app to `/Applications`)
 
 ### Infrastructure
 - **Hosting**: Cloudflare Workers
@@ -155,9 +155,10 @@ russ-fm/
 │   ├── services/                 # API services
 │   ├── types/                    # TypeScript definitions
 │   └── config/                   # App configuration
-├── scrapper/                     # Rust data collection (web UI/TUI/CLI binary)
+├── scrapper/                     # Rust data collection (macOS app and command line)
 │   ├── src/                      # Rust source
-│   ├── install.sh                # Build & install to ~/.cargo/bin
+│   ├── desktop/                  # The macOS app
+│   ├── install.sh                # Build & install both
 │   └── Cargo.toml                # Crate manifest
 ├── public/                       # Static data
 │   ├── collection.json           # Album index

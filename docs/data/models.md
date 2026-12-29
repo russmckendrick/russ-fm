@@ -95,7 +95,7 @@ Notes:
   records; release `artists[]` entries are enriched at write time by joining the artists table
   (discogs_id first, case-insensitive name fallback).
 - Per-field editing is declared on the `ReleaseField` / `ArtistField` enums in
-  `scrapper/src/ops/release.rs` / `scrapper/src/ops/artist.rs` — see the Detail Editor section of
+  `scrapper/src/ops/release.rs` / `scrapper/src/ops/artist.rs` — see Editing a record in
   [`docs/backend/README.md`](../backend/README.md).
 - The canonical Perplexity location is top-level `raw_data.perplexity`; legacy Python-era rows
   may nest it under `raw_data.services.perplexity` (readers fall back).

@@ -1,8 +1,15 @@
+# `desktop/` is the macOS app (GPUI). It is a member, not a default one, so plain `cargo build`,
+# `cargo test` and `cargo install --path .` stay as quick as the CLI alone.
+[workspace]
+members = ["desktop"]
+default-members = ["."]
+resolver = "2"
+
 [package]
 name = "scrapper"
 version = "0.1.0"
 edition = "2021"
-description = "Music collection enrichment — a cohesive Rust TUI/CLI (rewrite of the Python scrapper)"
+description = "Music collection enrichment — a macOS app and a command line (rewrite of the Python scrapper)"
 default-run = "scrapper"
 
 [[bin]]
@@ -21,21 +28,13 @@ futures = "0.3"
 # HTTP
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls", "stream", "query", "form"] }
 
-# CLI / TUI
+# CLI
 clap = { version = "4", features = ["derive"] }
-ratatui = "0.30"
-crossterm = "0.29"
 dialoguer = "0.12"
 
 # Serialization
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
-
-# Web UI (bare invocation): HTTP API + the embedded web/dist build
-axum = "0.8"
-tower-http = { version = "0.6", features = ["compression-gzip", "compression-br"] }
-rust-embed = "8"
-mime_guess = "2"
 
 # Database
 rusqlite = { version = "0.39", features = ["bundled"] }
@@ -57,7 +56,6 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png",
 # Logging
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
-tracing-appender = "0.2"
 
 # Utilities
 anyhow = "1"
@@ -69,20 +67,42 @@ regex = "1"
 urlencoding = "2"
 
 [dev-dependencies]
+# A stand-in Discogs for the client's tests
+axum = "0.8"
 tempfile = "3"
 unicode-normalization = "0.1"
 
-# The web UI derives medium/avatar artwork on demand; unoptimised JPEG decode is ~10× slower.
+# The app derives medium/avatar artwork on demand; unoptimised JPEG decode is ~10× slower.
 [profile.dev.package.image]
 opt-level = 3
 
 [profile.dev.package.zune-jpeg]
 opt-level = 3
 
-# …and the web UI's whole-table reads (health checks, collection.json) parse every record's
+# …and its whole-table reads (health checks, collection.json) parse every record's
 # raw_data JSON, which is several times slower unoptimised.
 [profile.dev.package.serde_json]
 opt-level = 3
+
+# The desktop app: GPUI unoptimised is too slow to judge, and its debug info fills the disk.
+[profile.dev.package.gpui]
+opt-level = 2
+debug = false
+
+[profile.dev.package.gpui_platform_macos]
+opt-level = 2
+debug = false
+
+[profile.dev.package.gpui-component]
+opt-level = 2
+debug = false
+
+[profile.dev.package.gpui-base]
+opt-level = 2
+debug = false
+
+[profile.dev.package.taffy]
+opt-level = 2
 
 [profile.release]
 opt-level = 3

@@ -378,7 +378,7 @@ pub async fn run(cfg: &Config, args: BackfillIdentitiesArgs) -> Result<()> {
     }
 
     if !unverified.is_empty() {
-        crate::say!("\nWikipedia links Wikidata can't confirm (check by hand in the TUI):");
+        crate::say!("\nWikipedia links Wikidata can't confirm (check by hand in the app):");
         for (name, url) in &unverified {
             crate::say!("  {name}: {url}");
         }

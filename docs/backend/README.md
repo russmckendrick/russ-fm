@@ -1,13 +1,13 @@
 # Backend Documentation
 
-The russ.fm backend is a Rust-based data collection and enrichment system (a binary named `scrapper` with a web UI, a TUI and a CLI) that processes Discogs collections and enriches them with data from multiple music services.
+The russ.fm backend is a Rust-based data collection and enrichment system (a macOS app, Scrapper, and a command line, `scrapper`) that processes Discogs collections and enriches them with data from multiple music services.
 
 ## Quick Links
 
 | Document | Description |
 |----------|-------------|
 | [CLI Commands](./cli-commands.md) | All available commands and options |
-| [Web UI](./web-ui.md) | The browser interface `scrapper` opens by default: architecture, API, jobs |
+| [Scrapper.app](./desktop-app.md) | The macOS app: screens, architecture, development |
 | [Services](./services.md) | API service implementations |
 | [Orchestration](./orchestration.md) | Data flow and coordination |
 | [discogs-sub](./discogs-sub.md) | Separate binary: draft Discogs submissions for records not yet on Discogs |
@@ -18,7 +18,7 @@ The backend processes music collection data through a multi-stage pipeline:
 
 ```mermaid
 flowchart TB
-    subgraph CLI["CLI Layer"]
+    subgraph CLI["Command line and app"]
         Commands[Commands]
     end
 
@@ -55,15 +55,15 @@ flowchart TB
 
 ```
 scrapper/
-├── Cargo.toml                       # Crate manifest
-├── install.sh                       # Build & install to ~/.cargo/bin
+├── Cargo.toml                       # Crate manifest, and the workspace's
+├── install.sh                       # Install `scrapper` to ~/.cargo/bin and Scrapper.app to /Applications
 ├── config.json                      # API credentials (not in git)
 ├── config.example.json              # Configuration template
 ├── collection_cache.db              # SQLite database (not in git)
 ├── discogs_cache/                   # Cached Discogs responses (not in git)
-├── web/                             # Web UI: Vite + React app, embedded into the binary
+├── desktop/                         # Scrapper.app: the GPUI crate, its icon and bundle script
 └── src/                             # Rust source
-    ├── main.rs                      # Entry point: web UI when bare (--tui for the TUI), CLI dispatch otherwise
+    ├── main.rs                      # Entry point of the command line
     ├── lib.rs                       # Library crate root
     ├── config.rs                    # config.json + env overrides + path resolution
     ├── db.rs                        # rusqlite/r2d2 layer over collection_cache.db
@@ -75,9 +75,7 @@ scrapper/
     ├── services/                    # API clients: discogs, apple_music, spotify, lastfm,
     │                                #   wikipedia, theaudiodb, perplexity (+ rate limiting)
     ├── output/                      # JSON writer, image manager, collection.json + tv.json + compilations.json generators
-    ├── tui/                         # ratatui app, screens (incl. screens/boxsets.rs), detail
-    │                                #   views, modals, runners
-    └── web/                         # axum server for the web UI: API, jobs + SSE, artwork
+    └── workbench/                   # What the app shows and does: reads, editing, jobs, checks, artwork
 ```
 
 > The installed `scrapper` binary registers `~/.config/scrapper/config.json` pointing
@@ -92,7 +90,8 @@ Requires a Rust toolchain (install via [rustup](https://rustup.rs/)).
 ```bash
 cd scrapper
 
-# Build and install the `scrapper` binary to ~/.cargo/bin.
+# Build and install the `scrapper` command to ~/.cargo/bin and Scrapper.app to
+# /Applications (replacing the one there; quit it first).
 # Also registers ~/.config/scrapper/config.json -> this folder,
 # so `scrapper` runs from any directory.
 ./install.sh
@@ -104,14 +103,13 @@ cp config.example.json config.json
 
 > To run against source without installing, use `cargo run -- <cmd>` from inside `scrapper/`.
 
-### Open the web UI
+### Open the app
 
 ```bash
-scrapper            # opens http://127.0.0.1:7878 in your browser
-scrapper --tui      # the terminal UI instead
+open -a Scrapper
 ```
 
-See [web-ui.md](./web-ui.md) for what it covers, its API and how to develop it.
+See [desktop-app.md](./desktop-app.md) for what it covers and how to develop it.
 
 ### Test Services
 
@@ -131,8 +129,8 @@ scrapper collection --resume
 # Process specific range
 scrapper collection --from 100 --to 200
 
-# Interactive TUI
-scrapper collection --interactive
+# The newest 3, choosing each match and reviewing each description
+scrapper collection --interactive --limit 3
 ```
 
 After a run that adds or replaces artist photos, generate their placement and colour
@@ -151,21 +149,13 @@ The scrapper does not write these itself. See
 scrapper release 123456 --save
 ```
 
-## Detail Editor (TUI)
+## Editing a record
 
-Launching `scrapper --tui` opens the interactive TUI (bare `scrapper` opens the [web UI](./web-ui.md)). From the **Releases** or
-**Artists** browser, press `Enter` on a row to open its **detail editor** — a per-field view over
-the record in `collection_cache.db` and the matching files under `public/`.
-
-Every stored field is a row, and every row that isn't purely derived is editable:
-
-| Key   | Action                                                                          |
-|-------|---------------------------------------------------------------------------------|
-| `↑/↓` | Move the cursor between fields                                                   |
-| `r`   | **Refresh this line** — re-query just that one source online and merge the result. In interactive mode the match picker always appears, even for a single candidate, with a "Skip this service" row |
-| `Enter` / `e` | **Edit this line** — type/paste a value, or leave blank to clear it. Saves immediately on Enter; a "✓ saved" status line confirms what was written |
-| `a`   | **Refresh all** — re-enrich the whole record (artists and releases alike)       |
-| `Esc` | Back to the list                                                                |
+The **Edit** side of a record or artist in [Scrapper.app](./desktop-app.md) is a per-field view over
+the record in `collection_cache.db` and the matching files under `public/`. Every stored field is
+a row, and every row that isn't purely derived can be changed. ↻ fetches just that field from its
+source again and asks which match to use, even when there is only one. Changes are written
+together, after a review of what they do to the published files.
 
 Field behaviour is declared on the `ReleaseField` / `ArtistField` enums (`kind()`,
 `refreshable()`, `editable()`, `get()`, `present()`) and falls into these kinds:
@@ -175,14 +165,13 @@ Field behaviour is declared on the `ReleaseField` / `ArtistField` enums (`kind()
   country, formed date, popularity, followers, biography, and the Last.fm bio summary/content.
   Service-block fields write into `raw_data.<service>.<key>`, which is what the public
   `services{}` block (and the frontend detail pages) render. Input is validated (year bounds,
-  `YYYY[-MM[-DD]]` dates, numeric ranges) and the edit overlay stays open showing the message
-  until it passes. Blank clears a nullable field.
+  `YYYY[-MM[-DD]]` dates, numeric ranges) and nothing can be saved until it passes. Blank clears a nullable field.
 - **Artist biography lives on the artist, not the release.** Release JSONs join the biography
   and Wikipedia URL from the artists table at write time (a legacy embedded copy is only a
-  fallback), so there is one bio per artist — edit or refresh it from the **artist** detail view
-  and every embedding release JSON is rewritten automatically. `r` on the artist Biography row
-  offers an interactive **Perplexity-generated biography** (context → generate → preview →
-  `Tab` accept / `Esc` skip, the same flow as release descriptions), falling back to
+  fallback), so there is one bio per artist — edit or refresh it on the **artist**
+  and every embedding release JSON is rewritten automatically. ↻ on the artist Biography row
+  offers a **Perplexity-generated biography** (context, generate, preview, then use it or go
+  without, the same flow as release descriptions), falling back to
   Wikipedia → Last.fm → TheAudioDB when skipped or running headless. `process_release`'s
   Wikipedia lookup now seeds the artist record (when it has no bio) instead of embedding a copy
   into the release.
@@ -199,11 +188,11 @@ Field behaviour is declared on the `ReleaseField` / `ArtistField` enums (`kind()
   Discogs / Apple Music / Spotify / Last.fm / Wikipedia on artists. Paste a share URL, bare ID or
   `spotify:` URI: the editor parses it (`ops/service_input.rs`), fetches the **full payload** from
   the API, sets the ID and URL columns plus the service block in `raw_data`, and re-downloads
-  artwork where relevant. Blank clears the service entirely. `r` remains the "search again" path.
+  artwork where relevant. Blank clears the service entirely. ↻ is the "search again" path.
 - **Structured lists** — the release artist credits (name/discogs id/role), tracklist
   (position/title/duration), videos (URL per row) and the source image list
-  (type/url/width/height, on releases and artists) open a table editor: `↑/↓/←/→` move, `Enter`
-  edits the focused cell, `a` adds a row, `d` deletes the selected row, `s` saves, `Esc` discards.
+  (type/url/width/height, on releases and artists) are tables whose rows can be added, moved and
+  removed.
   Editing a credit or image preserves its extra keys (embedded biography, `resource_url`);
   videos are stored/published as a flat URL array (the frontend types `videos?: string[]`), so
   there is no title column. A credit role of `member` marks a band line-up credit (see below).
@@ -221,14 +210,14 @@ credit editor.
 Members are skipped when seeding artist placeholder rows, and `collection.json` lists them under
 `members` instead of `artists` (see [data schemas](../data/schemas.md)). For releases saved
 before detection existed, run `scrapper maintenance band-members` (`--dry-run` first).
-- **Refresh-only** — only the Discogs identity itself; `r` on it re-pulls tracklist, videos and
+- **Refresh-only** — only a release's Discogs identity itself; ↻ on it re-pulls tracklist, videos and
   artwork sources from Discogs.
 
 Persistence guarantees after **every** mutating action (edit, field refresh, refresh-all):
 
 - The record is saved to the DB and the public `{folder}.json` is rewritten through the same
   writers the full pipeline uses (`artist_to_value` / `release_to_value` + `to_pretty_sorted`).
-- **`public/collection.json` is regenerated** (debounced, off the UI thread) so the frontend list
+- **`public/collection.json` is regenerated** so the frontend list
   view never drifts. CLI saves (`release --save`, `artist --save`, `artist-batch`) do the same.
 - **Artist edits fan out**: every release JSON embedding that artist is rewritten too (biography,
   Wikipedia URL and service IDs are joined from the artists table at write time).
@@ -240,13 +229,12 @@ Persistence guarantees after **every** mutating action (edit, field refresh, ref
 
 Implementation:
 
-- **Per-field refresh / manual set / service set** live in `ops/artist.rs`
-  (`refresh_artist_field`, `set_artist_value`, `set_artist_service`, `persist_artist`,
-  `ArtistField`) and `ops/release.rs` (`refresh_release_field`, `set_release_value`,
-  `set_release_service`, `set_release_tracklist`, `set_release_videos`, `ReleaseField`).
-- The TUI side is `tui/detail.rs` (rows generated from `Field::all()`), `tui/modals.rs`
-  (`PendingEdit` + `PendingListEdit` overlays), `tui/app.rs` (dispatch + debounced
-  `schedule_collection_regen`), and `tui/runners.rs` (background refresh/service/regen tasks).
+- **Per-field refresh, editing and service look-ups** live in `ops/artist.rs`
+  (`refresh_artist_field`, `apply_artist_value`, `fetch_artist_service`, `commit_artist_edit`,
+  `ArtistField`) and `ops/release.rs` (`refresh_release_field`, `apply_release_value`,
+  `apply_release_rows`, `fetch_release_service`, `commit_release_edit`, `ReleaseField`).
+- `workbench/edit.rs` puts them together for the preview and the save, and
+  `desktop/src/pages/editor.rs` is the form.
 
 ## Original release year
 
@@ -254,7 +242,7 @@ A release's own year is the pressing, and the Apple Music / Spotify dates the co
 used to prefer often list the remaster, so `date_release_year` in `collection.json` is frequently
 a reissue date. The original year comes from the Discogs **master**:
 
-- `process_release` and the detail editor's Discogs refresh (`r` on the Discogs identity) keep
+- `process_release` and the editor's Discogs refresh (↻ on the Discogs identity) keep
   the release's `master_id` and add the master's `year` as `master_year` in `raw_data.discogs`
   (`discogs_master_fields()` in `ops/release.rs`, `DiscogsService::master_year` /
   `master_id_of` in `services/discogs.rs`). The stored year is reused while the master is
@@ -275,7 +263,7 @@ a reissue date. The original year comes from the Discogs **master**:
 coloured pressing lives in the format's free-text `text` (`"Red Translucent"`, `"Yellow And Black
 Marble [Memphis Dust]"`). The pressing detail is kept alongside it:
 
-- `process_release` and the detail editor's Discogs refresh store the full Discogs `formats[]` as
+- `process_release` and the editor's Discogs refresh store the full Discogs `formats[]` as
   `raw_data.discogs.formats` (`{name, qty, descriptions, text}` per entry). Python-era rows
   already carry the whole Discogs payload there; rows the Rust scrapper wrote before this only
   have `images` / `master_*` and are filled by `scrapper backfill-formats`
@@ -301,9 +289,9 @@ Marble [Memphis Dust]"`). The pressing detail is kept alongside it:
   those two keys, so a re-run leaves already-current files byte-identical.
 - The release refresh replaces `raw_data.discogs` wholesale, so it must keep writing `formats`
   there or the colour is lost on the next refresh.
-- **Vinyl override.** When Discogs doesn't record the colour, set it by hand: the **Override
-  colour** button in the web UI's Pressing section, the **Vinyl colour** field in the Edit tab or
-  TUI detail editor, or `scrapper release <ID> --vinyl "<text>"`. It is stored at
+- **Vinyl override.** When Discogs doesn't record the colour, set it by hand: **Change the
+  colour…** beside a record's pressing in the app, the **Vinyl colour** field on its Edit side,
+  or `scrapper release <ID> --vinyl "<text>"`. It is stored at
   `raw_data.overrides.vinyl` (no schema change, never emitted publicly) and `process_release`
   carries `raw_data.overrides` over a re-scrape, as it does `raw_data.boxset`. The text is written
   the way Discogs writes a format's `text` and replaces the `text` of every Vinyl entry before the
@@ -321,7 +309,7 @@ prototypes need.
   release-level entry and `track_credits()` gives `{name, discogs_id, role}` per track entry.
   Names lose the Discogs `(2)` suffix like release artists do; the role and `tracks` scope are
   kept as Discogs writes them.
-- `process_release` and the detail editor's Discogs refresh store the release credits at
+- `process_release` and the editor's Discogs refresh store the release credits at
   `raw_data.discogs.credits`, and `tracklist_from_discogs()` puts per-track credits on each row as
   `extraartists`, so new releases from `scrapper collection` get both. The tracklist editor carries
   `extraartists` over like it does per-track `artists`. No SQLite schema change.
@@ -334,83 +322,54 @@ prototypes need.
 - The release refresh replaces `raw_data.discogs` wholesale, so it must keep writing `credits`
   there or they are lost on the next refresh.
 
-## Collection picker (TUI)
+## Arrivals
 
-The **Collection** home-menu entry lists the newest releases in your Discogs collection that
-aren't enriched in the database yet, so you choose what to process instead of setting a count.
-Each row shows the date added, artist — title (year), the first format with its descriptions,
-and the Discogs release ID.
+**Arrivals** in [Scrapper.app](./desktop-app.md) lists the newest releases in the Discogs collection
+that aren't enriched in the database yet, in three groups:
 
-- `Space` ticks the highlighted release, `a` ticks all (or clears them when all are ticked).
-- `Enter` (or `r`) processes the ticked releases in list order on the processing page, with
-  the usual interactive pickers; with nothing ticked it processes the highlighted one. Runs are
-  force-refreshed, like the old count-based runner.
-- `l` reloads the list. It also reloads when a run finishes, so processed releases drop off.
+- **New**: not in the database.
+- **Here already under another Discogs ID**: no record with this ID, but one with the same title
+  and artist (case and punctuation ignored). Usually a submission Discogs merged into the release
+  now in the collection. **Replace** (`ops::collection::replace_release`) processes the
+  collection's ID, keeps the old record's description if the new one has none, moves box set
+  members and links, backs up the database, then deletes the old record and its album folder.
+- **Here, but nothing matched**: processed before without an Apple Music, Spotify or Last.fm match.
+
+Tick some and bring them in, or take the newest few whether processed or not. Each is
+force-refreshed and saved, and asks which match to use. Artists without details can be fetched
+from here too.
 
 Loading pages the collection newest-first (`DiscogsService::get_user_collection_page`) and
 filters out IDs in `Db::enriched_release_ids()`, the same test `collection --resume` uses. It
 stops at the first page with nothing new on it, after 3 pages (300 releases), or at 50
 releases, so it usually costs one Discogs request. Older unprocessed stragglers are left to
-`scrapper collection --resume`. Implementation: `run_collection_candidates_task` and
-`CollectionCandidate` in `tui/runners.rs`; the run itself is `run_collection_task` with
-`CollectionRun::Picked`.
+`scrapper collection --resume`. The code is `new_candidates`, `classify_candidates` and
+`process_candidates` in `ops/collection.rs`.
 
-`scrapper collection --interactive` still processes the first N of the collection on startup
-(`CollectionRun::Newest`, N from `--limit` / `--to`, default 1). The screen then shows the
-picker.
+## Box sets
 
-## Boxsets (TUI)
-
-The **Boxsets** home-menu entry lists the box-set releases in the database (any `formats[]`
+**Box sets** in the app lists the box-set releases in the database (any `formats[]`
 entry containing "box" — the same rule `collection.json` uses for `format_primary: "Box Set"`)
 **whose Discogs tracklist has album section headers**. A "Box Set" with a flat tracklist is
 almost always a single album in a box edition, so it is not offered; a real box without headers
 can still be linked by hand with `scrapper release <ALBUM_ID> --save --boxset <BOX_ID>` and then
-appears under Processed. Three views, cycled with `Tab`:
+appears under Opened.
 
-- **Unprocessed** — boxes with no linked member albums yet. `Enter` runs **boxset discovery**
-  for the selected box on the processing page: the same workflow as
-  `scrapper release --save --boxset <BOX_ID>` (see [cli-commands.md](./cli-commands.md#boxset-discovery)),
-  with the Discogs-master picker per album and the Apple Music / Spotify / Perplexity modals
-  per member appearing as TUI overlays. `Ctrl+F` refetches the box itself from Discogs first
-  (the CLI's `--force-refresh`).
-  Discogs section headers are not always album titles (some multi-disc sets use "Disc 1"-style
-  headers), so a box that turns out to be one album can be hidden with `Ctrl+X`.
-- **Processed** — boxes with at least one release whose `raw_data.boxset.parent_discogs_id`
-  points at them, with the member count. `Enter` opens the box's detail editor; `Ctrl+R` re-runs
-  discovery (useful after skipping an album, or when the box gained titles).
-- **Single release** — boxes you flagged with `Ctrl+X` as a single album in a box edition. They
-  are kept out of Unprocessed; `Ctrl+X` here clears the flag and moves the box back, `Enter`
-  opens its detail. The flag is stored as `raw_data.boxset.single_release: true` on the release
-  row (`Db::set_boxset_single_release`) — beside the member link, which `process_release`
-  already preserves across refreshes — and is never emitted to public JSON.
+- **To open**: boxes with no linked member albums yet. Opening one runs **boxset discovery**, the
+  same as `scrapper release --save --boxset <BOX_ID>`
+  (see [cli-commands.md](./cli-commands.md#boxset-discovery)): it asks which Discogs master each
+  album is, then for each member's matches and description. **Fetch and open** refetches the
+  box itself from Discogs first (`--force-refresh`).
+- **Opened**: boxes with at least one release whose `raw_data.boxset.parent_discogs_id`
+  points at them. They can be opened again, after skipping an album or when the box gained titles.
+- **Single albums**: Discogs section headers are not always album titles (some multi-disc sets
+  use "Disc 1"-style headers), so a box that is really one album can be marked as such. The mark
+  is `raw_data.boxset.single_release: true` on the release row (`Db::set_boxset_single_release`).
+  It survives refreshes and is never emitted to public JSON.
 
-The list is searchable like the Releases browser (type to filter by title, artist or Discogs
-ID — which is why the run actions take `Ctrl`). The last run's progress gauge and log also sit
-under the list. Only one interactive run (collection, artist batch, detail refresh or boxset
-discovery) can be active at a time, because they share the single modal picker. When a run
-finishes the list reloads (the box moves to Processed) and, since discovery saves,
-`collection.json` has already been regenerated by the run itself.
-
-## Processing page (TUI)
-
-Every background run — the Collection and Enrich-artists runners, boxset discovery, and the
-detail view's enrich / field-refresh / service-set actions — switches the TUI to a full-screen
-**processing page**: a title saying what is being processed, a spinner with elapsed time, the
-progress gauge and the run's full log. Pickers and the Perplexity description modal overlay
-this page and return to it when answered, so there is always feedback between prompts. When the
-run finishes the page stays up with the summary until `Esc`; pressing `Esc` while it is still
-running only hides the page (the task carries on, its pickers still appear, and the originating
-screen keeps its own gauge/log). Implementation: `App::processing` / `RunKind` /
-`begin_processing` in `tui/app.rs`, `tui/screens/processing.rs`, and the precedence check in
-`tui/mod.rs::draw` + `tui/keys.rs`.
-
-Implementation: `ops/release.rs::discover_boxset` is the front-end-agnostic core (takes a
-`MatchPicker` plus a `ProgressSink` of log/progress callbacks; the CLI wrapper
-`run_boxset_discovery` feeds it dialoguer + stdout), `db.rs::list_boxsets` /
-`boxset_member_counts` / `is_boxset_format` / `boxset_section_headers` supply the rows,
-`tui/screens/boxsets.rs` renders, and `tui/runners.rs::run_boxset_task` streams
-`Msg::BoxsetLog` / `Msg::BoxsetProgress` back to the app.
+`ops/release.rs::discover_boxset` does the work for both the app and the command line, given a
+`MatchPicker` and a `ProgressSink`. `db.rs::list_boxsets`, `is_boxset_format` and
+`boxset_section_headers` supply the rows.
 
 ## Configuration
 
@@ -530,8 +489,8 @@ The SQLite database tracks processing state:
 
 ## Logging
 
-The binary logs to **stderr** (no log files are written). The interactive TUI shows progress in
-an in-app log pane instead. Control verbosity with `--log-level` (or the `RUST_LOG` env var); to
+The command line logs to **stderr** (no log files are written). In the app, warnings and errors go
+into the log of the job that caused them, under Activity. Control verbosity with `--log-level` (or the `RUST_LOG` env var); to
 keep a record, redirect stderr yourself, e.g. `scrapper collection 2> run.log`.
 
 ### Log Levels

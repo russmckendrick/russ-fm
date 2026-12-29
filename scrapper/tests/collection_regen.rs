@@ -1,5 +1,5 @@
 //! `output::collection::regenerate` writes `<data>/collection.json` from the DB — the hook every
-//! mutating action (CLI save, TUI edit/refresh) relies on to keep the frontend index fresh.
+//! mutating action (CLI save, an edit or refresh in the app) relies on to keep the frontend index fresh.
 
 use std::path::{Path, PathBuf};
 

@@ -51,13 +51,13 @@ The frontend will be available at `http://localhost:5173`.
 
 ### 3. Backend Setup
 
-The backend is a Rust TUI/CLI binary. Install it once and it runs from any directory.
+The backend is a Rust command line, `scrapper`, and a macOS app, Scrapper. Install them once.
 
 ```bash
 # Navigate to the scrapper directory
 cd scrapper
 
-# Build and install the `scrapper` binary to ~/.cargo/bin
+# Build and install the `scrapper` command to ~/.cargo/bin and Scrapper.app to /Applications
 # This also writes ~/.config/scrapper/config.json pointing at this folder,
 # so the `scrapper` command works from anywhere.
 ./install.sh
@@ -135,7 +135,7 @@ scrapper collection
 # Resume a previous run (uses cached data)
 scrapper collection --resume
 
-# Drop into the interactive TUI instead of running headless
+# The newest album, choosing its matches yourself
 scrapper collection --interactive
 ```
 

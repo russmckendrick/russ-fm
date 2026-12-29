@@ -31,9 +31,9 @@ cd russ-fm
 # Frontend setup (also installs the repo git hooks into .git/hooks, see below)
 pnpm install
 
-# Backend setup (Rust binary: web UI, TUI and CLI)
+# Backend setup (Rust: a macOS app and a command line)
 cd scrapper
-./install.sh           # builds the web UI (pnpm), then installs `scrapper` to ~/.cargo/bin,
+./install.sh           # installs `scrapper` to ~/.cargo/bin and Scrapper.app to /Applications,
                        # and registers ~/.config/scrapper/config.json so the
                        # command works from any directory
 cp config.example.json config.json
@@ -102,8 +102,8 @@ No need to run `process-images` during development.
 
 ## Backend Development
 
-The backend is the `scrapper` Rust binary. Once installed via `./install.sh` it runs
-from any directory. For source dev without installing, substitute `cargo run -- <cmd>`
+The backend is the `scrapper` command and [Scrapper.app](../backend/desktop-app.md), both installed by
+`./install.sh`. The command runs from any directory. For source dev without installing, substitute `cargo run -- <cmd>`
 (run from inside `scrapper/`) for `scrapper <cmd>` below.
 
 ### Common Operations
@@ -144,9 +144,10 @@ russ-fm/
 │   ├── services/          # API services
 │   ├── types/             # TypeScript types
 │   └── config/            # Configuration
-├── scrapper/              # Rust backend (web UI/TUI/CLI binary)
+├── scrapper/              # Rust backend (macOS app and command line)
 │   ├── src/               # Rust source
-│   ├── install.sh         # Build & install to ~/.cargo/bin
+│   ├── desktop/           # The macOS app
+│   ├── install.sh         # Build & install both
 │   └── Cargo.toml         # Crate manifest
 ├── public/                # Static data
 │   ├── collection.json    # Album index

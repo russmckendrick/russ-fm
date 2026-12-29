@@ -1,4 +1,4 @@
-//! Command implementations (the "operations" layer) shared by the CLI and TUI.
+//! Command implementations (the "operations" layer) shared by the CLI and the app.
 //!
 //! Network-dependent operations live in their own submodules and build on [`crate::services`]
 //! and [`crate::orchestrator`]. Pure-local operations (maintenance) are implemented directly.

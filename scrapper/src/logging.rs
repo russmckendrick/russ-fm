@@ -1,6 +1,5 @@
-//! Logging setup. CLI mode logs to stderr (respecting the config level); inside a web UI job,
-//! warnings and errors are also copied into the job's log. The TUI logs nothing (it would
-//! corrupt the alternate screen).
+//! Logging setup: to stderr, respecting the config level. Inside one of the app's jobs,
+//! warnings and errors are also copied into the job's log.
 
 use std::str::FromStr;
 
@@ -21,8 +20,8 @@ pub fn level_filter(level: &str) -> LevelFilter {
     }
 }
 
-/// Initialise stderr logging for CLI mode. Honours `RUST_LOG` if set, else the config level.
-pub fn init_cli(level: &str) {
+/// Initialise logging to stderr. Honours `RUST_LOG` if set, else the config level.
+pub fn init(level: &str) {
     let filter = EnvFilter::from_str(&format!("scrapper={}", level.to_ascii_lowercase()))
         .unwrap_or_else(|_| EnvFilter::default().add_directive(level_filter(level).into()));
     let filter = match std::env::var("RUST_LOG") {
@@ -35,7 +34,7 @@ pub fn init_cli(level: &str) {
         .try_init();
 }
 
-/// Copies this crate's warnings and errors into a captured run's log (a web UI job), so a
+/// Copies this crate's warnings and errors into a captured run's log (a job in the app), so a
 /// failing API call shows up next to the output it explains. A no-op on the CLI.
 struct ConsoleLayer;
 

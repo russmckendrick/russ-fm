@@ -99,8 +99,7 @@ checks nothing and always passes, so `build`, `build:fast` and CI all call
 configs set `noEmit`, so `-b` writes no JavaScript. It takes about four
 seconds.
 
-Not covered: the `tsx` scripts in `scripts/` (no tsconfig includes them) and
-`scrapper/web/` (its own project, `pnpm --dir scrapper/web typecheck`).
+Not covered: the `tsx` scripts in `scripts/` (no tsconfig includes them).
 
 ### Fast Build (Skip Assets)
 

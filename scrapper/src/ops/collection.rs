@@ -2,7 +2,6 @@
 //! single-release pipeline. Sequential to respect upstream rate limits.
 
 use anyhow::{bail, Result};
-use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::cli::CollectionArgs;
@@ -28,6 +27,12 @@ fn parse_entry(v: &Value) -> Option<Entry> {
         instance_id: v.get("instance_id").map(|i| i.to_string()),
         date_added: v.get("date_added").and_then(|d| d.as_str()).map(String::from),
     })
+}
+
+/// How many releases a pass takes. An interactive one stops at every match, so it takes only
+/// the newest unless told otherwise.
+fn limit(args: &CollectionArgs) -> Option<u32> {
+    args.limit.or((args.interactive && args.to.is_none()).then_some(1))
 }
 
 pub async fn run(cfg: &Config, args: CollectionArgs) -> Result<()> {
@@ -59,7 +64,7 @@ pub async fn run(cfg: &Config, args: CollectionArgs) -> Result<()> {
     } else {
         entries.clear();
     }
-    if let Some(limit) = args.limit {
+    if let Some(limit) = limit(&args) {
         entries.truncate(limit as usize);
     }
 
@@ -95,7 +100,7 @@ pub async fn run(cfg: &Config, args: CollectionArgs) -> Result<()> {
 
     let client = image_client();
     let prefer = prefer_key(args.prefer);
-    let picker = MatchPicker::First; // interactive runs route to the TUI
+    let picker = if args.interactive { MatchPicker::interactive() } else { MatchPicker::First };
     let total = entries.len();
     let mut ok = 0usize;
     let mut failed = 0usize;
@@ -139,11 +144,11 @@ pub async fn run(cfg: &Config, args: CollectionArgs) -> Result<()> {
     Ok(())
 }
 
-// ── Picking new releases (TUI Collection screen, web UI Add page) ──────────────────────────
+// ── Picking new releases (the app's Arrivals) ──────────────────────────────────────────────
 
 /// A release in the Discogs collection, distilled from the collection payload's
-/// `basic_information` for the Collection screen's picker.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+/// `basic_information` for Arrivals to list.
+#[derive(Clone, Debug)]
 pub struct CollectionCandidate {
     pub release_id: String,
     pub instance_id: Option<String>,
@@ -213,7 +218,7 @@ const CANDIDATE_PAGES: u32 = 3;
 const CANDIDATE_LIMIT: usize = 50;
 
 /// Load the newest releases in the Discogs collection that aren't enriched in the DB yet, for
-/// the Collection screen's picker. Pages newest-first and stops at the first page with nothing
+/// Arrivals. Pages newest-first and stops at the first page with nothing
 /// new on it (everything older is already processed), after [`CANDIDATE_PAGES`] pages, or once
 /// [`CANDIDATE_LIMIT`] are found.
 pub async fn new_candidates(cfg: &Config, db: &Db) -> Result<Vec<CollectionCandidate>> {
@@ -306,8 +311,7 @@ pub async fn process_candidates(
 }
 
 /// How a picker candidate relates to what's already in the database.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CandidateState {
     /// Not in the database, and nothing like it is.
     New,
@@ -319,7 +323,7 @@ pub enum CandidateState {
 }
 
 /// A library release a candidate may duplicate.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug)]
 pub struct ExistingRelease {
     pub discogs_id: String,
     pub title: String,
@@ -329,9 +333,8 @@ pub struct ExistingRelease {
     pub slug: String,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug)]
 pub struct ClassifiedCandidate {
-    #[serde(flatten)]
     pub candidate: CollectionCandidate,
     pub state: CandidateState,
     /// For [`CandidateState::Unmatched`]: its album folder.
@@ -497,6 +500,21 @@ fn yn(b: bool) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_interactive_pass_takes_one_unless_told() {
+        use clap::Parser;
+        let limit_of = |line: &str| {
+            let cli = crate::cli::Cli::parse_from(line.split(' '));
+            let crate::cli::Command::Collection(args) = cli.command else { panic!("not a collection pass") };
+            limit(&args)
+        };
+        assert_eq!(limit_of("scrapper collection"), None);
+        assert_eq!(limit_of("scrapper collection --limit 5"), Some(5));
+        assert_eq!(limit_of("scrapper collection --interactive"), Some(1));
+        assert_eq!(limit_of("scrapper collection --interactive --limit 5"), Some(5));
+        assert_eq!(limit_of("scrapper collection --interactive --from 2 --to 6"), None);
+    }
 
     #[test]
     fn norm_ignores_case_and_punctuation() {

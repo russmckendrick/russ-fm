@@ -17,7 +17,7 @@ use crate::util::now_iso;
 use crate::Config;
 use tokio::sync::{mpsc::UnboundedSender, oneshot};
 
-/// Requests sent from the enrichment pipeline to an interactive UI (the TUI, or a web UI job).
+/// Requests sent from the enrichment pipeline to an interactive UI (a job in the app).
 pub enum UiRequest {
     Pick(PickRequest),
     Describe(DescribeRequest),
@@ -43,7 +43,7 @@ pub enum DescribeAction {
     Skip,
 }
 
-/// A request for the user to choose among candidate matches (used by the TUI modal picker).
+/// A request for the user to choose among candidate matches (the app docks it under the current screen).
 pub struct PickRequest {
     /// What is being matched, e.g. "Spotify · BASIC — BASIC".
     pub prompt: String,
@@ -60,17 +60,17 @@ pub enum MatchPicker {
     First,
     /// Prompt on the terminal via dialoguer (CLI `--interactive`).
     Cli,
-    /// Ask an interactive UI to show a picker and await the reply: the TUI's modal, or a
-    /// prompt in the web UI (see `web::jobs::JobCtx::picker`).
-    Tui(UnboundedSender<UiRequest>),
+    /// Ask a front end to show the choice, and await the reply (see
+    /// `workbench::jobs::JobCtx::picker`).
+    Ask(UnboundedSender<UiRequest>),
 }
 
 impl MatchPicker {
-    /// The picker for `--interactive`: the web UI's prompts when this run is a web UI job
+    /// The picker for `--interactive`: the app's questions when this run is one of its jobs
     /// (see [`super::out`]), else dialoguer on the terminal.
     pub fn interactive() -> Self {
         match super::out::current().and_then(|c| c.prompts) {
-            Some(tx) => MatchPicker::Tui(tx),
+            Some(tx) => MatchPicker::Ask(tx),
             None => MatchPicker::Cli,
         }
     }
@@ -85,7 +85,7 @@ impl MatchPicker {
         match self {
             MatchPicker::First => Some(0),
             MatchPicker::Cli => cli_pick(prompt, header, rows),
-            MatchPicker::Tui(tx) => {
+            MatchPicker::Ask(tx) => {
                 let (reply, rx) = oneshot::channel();
                 let req = PickRequest { prompt: prompt.into(), header: header.to_vec(), rows: rows.to_vec(), reply };
                 if tx.send(UiRequest::Pick(req)).is_err() {
@@ -101,7 +101,7 @@ impl MatchPicker {
         match self {
             MatchPicker::First => DescribeAction::Skip,
             MatchPicker::Cli => cli_describe(artist, album, preview, context),
-            MatchPicker::Tui(tx) => {
+            MatchPicker::Ask(tx) => {
                 let (reply, rx) = oneshot::channel();
                 let req = DescribeRequest {
                     artist: artist.into(),
@@ -120,7 +120,7 @@ impl MatchPicker {
 }
 
 /// Where a long-running op reports lines and per-item progress: stdout for the CLI, the
-/// message channel for the TUI. Trait objects (not generics) keep the op futures `Send` for
+/// job's log in the app. Trait objects (not generics) keep the op futures `Send` for
 /// `tokio::spawn` and keep `ops` free of any UI type.
 pub struct ProgressSink<'a> {
     pub log: &'a (dyn Fn(String) + Send + Sync),
@@ -638,7 +638,7 @@ pub async fn run(cfg: &Config, args: ReleaseArgs) -> Result<()> {
         return Ok(());
     }
 
-    // --field refreshes one field in place. It reuses the TUI's per-field refresh rather than
+    // --field refreshes one field in place. It reuses the app's per-field refresh rather than
     // process_release, so raw_data is edited rather than rebuilt and the interactive-only
     // enrichment on the record (notably the Perplexity description) survives.
     if let Some(field) = args.field {
@@ -952,7 +952,7 @@ async fn link_boxset_album(ctx: &BoxsetContext<'_>, artist_masters: &[Value], ti
 }
 
 /// The post-processing summary block, one entry per line. The leading blank keeps the CLI's
-/// spacing unchanged; the TUI log sink drops blank lines.
+/// spacing unchanged; the app's log drops blank lines.
 fn summary_lines(rec: &ReleaseRecord, flags: EnrichFlags) -> Vec<String> {
     let mark = |b: bool| if b { "✓" } else { "–" };
     vec![
@@ -1243,9 +1243,9 @@ fn track_artists(t: &Value) -> Vec<Value> {
         .unwrap_or_default()
 }
 
-// ── Per-field editing (TUI database editor) ──────────────────────────────────
+// ── Per-field editing (the app's editor) ──────────────────────────────────
 
-/// A single editable/refreshable field of a [`ReleaseRecord`], used by the TUI detail editor.
+/// A single editable/refreshable field of a [`ReleaseRecord`], used by the app's editor.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum ReleaseField {
     Title,
@@ -1295,7 +1295,7 @@ impl ReleaseField {
         ]
     }
 
-    /// Stable identifier for APIs (the web UI's editor), e.g. `wiki_summary`.
+    /// Stable identifier for the app's editor, e.g. `wiki_summary`.
     pub fn key(self) -> &'static str {
         match self {
             ReleaseField::Title => "title",
@@ -1904,13 +1904,6 @@ pub fn rows_to_release_artists(original: &Value, rows: &[Vec<String>]) -> Result
     Ok(Value::Array(out))
 }
 
-/// Save hand-edited artist credits from the structured editor.
-pub fn set_release_artists(cfg: &Config, db: &Db, rec: &ReleaseRecord, rows: &[Vec<String>]) -> Result<ReleaseRecord> {
-    let mut edited = rec.clone();
-    apply_release_rows(&mut edited, ReleaseField::Artists, rows)?;
-    commit_release_edit(cfg, db, rec, edited)
-}
-
 /// Rows for the structured videos editor: one URL column (the stored/published shape is a flat
 /// string array — the frontend types `videos?: string[]`).
 pub fn videos_to_rows(videos: &Value) -> Vec<Vec<String>> {
@@ -1979,49 +1972,6 @@ pub fn rows_to_images(original: &Value, rows: &[Vec<String>]) -> Result<Value> {
         out.push(Value::Object(entry));
     }
     Ok(Value::Array(out))
-}
-
-/// Save a hand-edited source-image list from the structured editor.
-pub fn set_release_images(cfg: &Config, db: &Db, rec: &ReleaseRecord, rows: &[Vec<String>]) -> Result<ReleaseRecord> {
-    let mut edited = rec.clone();
-    apply_release_rows(&mut edited, ReleaseField::Images, rows)?;
-    commit_release_edit(cfg, db, rec, edited)
-}
-
-/// Save a hand-edited tracklist from the structured editor.
-pub fn set_release_tracklist(cfg: &Config, db: &Db, rec: &ReleaseRecord, rows: &[Vec<String>]) -> Result<ReleaseRecord> {
-    let mut edited = rec.clone();
-    apply_release_rows(&mut edited, ReleaseField::Tracks, rows)?;
-    commit_release_edit(cfg, db, rec, edited)
-}
-
-/// Save a hand-edited video URL list from the structured editor.
-pub fn set_release_videos(cfg: &Config, db: &Db, rec: &ReleaseRecord, rows: &[Vec<String>]) -> Result<ReleaseRecord> {
-    let mut edited = rec.clone();
-    apply_release_rows(&mut edited, ReleaseField::Videos, rows)?;
-    commit_release_edit(cfg, db, rec, edited)
-}
-
-/// Set a release's service identity from user input (a pasted URL or bare ID), re-fetching the
-/// full payload so the public `services{}` block stays consistent with the flat columns.
-/// Blank input clears the service entirely. Errors leave the record untouched.
-pub async fn set_release_service(
-    cfg: &Config,
-    services: &Services,
-    db: &Db,
-    client: &reqwest::Client,
-    rec: &ReleaseRecord,
-    field: ReleaseField,
-    input: &str,
-) -> Result<ReleaseRecord> {
-    let mut edited = rec.clone();
-    let download_image = fetch_release_service(services, &mut edited, field, input).await?;
-    if download_image {
-        let folder = release_folder(&edited);
-        let target = cfg.image_sizes.hi_res.split('x').next().and_then(|s| s.parse::<u32>().ok()).unwrap_or(2000);
-        let _ = images::download_release_hires(client, &cfg.releases_dir(), &folder, &edited.raw_data, target, None).await;
-    }
-    commit_release_edit(cfg, db, rec, edited)
 }
 
 /// Point a service identity at user input (a pasted URL or bare ID; blank clears it), fetching

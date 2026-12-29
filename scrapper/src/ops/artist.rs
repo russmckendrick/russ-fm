@@ -24,7 +24,7 @@ pub async fn run(cfg: &Config, args: ArtistArgs) -> Result<()> {
         .filter_map(|(f, v)| v.as_deref().map(|t| (f, t)))
         .collect();
     if !choices.is_empty() {
-        // The record the public JSON was written from, as the web UI edits: an artist can have
+        // The record the public JSON was written from, as the app edits: an artist can have
         // duplicate records under one name, and editing another would rewrite the JSON from it.
         let folder = sanitize_folder_name(&args.name);
         let public_id = std::fs::read_to_string(cfg.artists_dir().join(&folder).join(format!("{folder}.json")))
@@ -136,7 +136,7 @@ pub async fn run_batch(cfg: &Config, args: ArtistBatchArgs) -> Result<()> {
 }
 
 /// Enrich (and save) the first `limit` un-enriched artists, name order, choosing matches with
-/// `picker` — the TUI's Enrich artists runner and the web UI's equivalent. Artists credited on
+/// `picker` — the app's Fetch artists. Artists credited on
 /// saved releases but missing from the table are seeded first.
 pub async fn enrich_unenriched(cfg: &Config, db: &Db, limit: usize, picker: &MatchPicker, sink: &ProgressSink<'_>) -> Result<()> {
     let services = Services::new(cfg);
@@ -539,9 +539,9 @@ pub(crate) async fn enrich_theaudiodb(services: &Services, name: &str, mbid: Opt
     resp.get("artists")?.as_array()?.iter().find(|a| theaudiodb_fits(a, name, mbid)).cloned()
 }
 
-// ── Per-field editing (TUI database editor) ──────────────────────────────────
+// ── Per-field editing (the app's editor) ──────────────────────────────────
 
-/// A single editable/refreshable field of an [`ArtistRecord`], used by the TUI detail editor.
+/// A single editable/refreshable field of an [`ArtistRecord`], used by the app's editor.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum ArtistField {
     Name,
@@ -585,7 +585,7 @@ impl ArtistField {
         ]
     }
 
-    /// Stable identifier for APIs (the web UI's editor), e.g. `lastfm_summary`.
+    /// Stable identifier for the app's editor, e.g. `lastfm_summary`.
     pub fn key(self) -> &'static str {
         match self {
             ArtistField::Name => "name",
@@ -735,14 +735,6 @@ fn lastfm_str(rec: &ArtistRecord, key: &str) -> String {
         .and_then(|v| v.as_str())
         .unwrap_or_default()
         .to_string()
-}
-
-/// Save a hand-edited source-image list from the structured editor. Returns the saved record
-/// and the embedding-release fan-out count.
-pub fn set_artist_images(cfg: &Config, db: &Db, rec: &ArtistRecord, rows: &[Vec<String>]) -> Result<(ArtistRecord, usize)> {
-    let mut edited = rec.clone();
-    apply_artist_rows(&mut edited, ArtistField::Images, rows)?;
-    commit_artist_edit(cfg, db, rec, edited)
 }
 
 /// The stored local-image paths for an artist folder.
@@ -1132,28 +1124,6 @@ pub fn apply_artist_rows(rec: &mut ArtistRecord, field: ArtistField, rows: &[Vec
         other => bail!("{} isn't edited as rows", other.label()),
     }
     Ok(())
-}
-
-/// Set an artist's service identity from user input (a pasted URL or bare ID), re-fetching the
-/// full payload so `services{}`/`raw_data` stay consistent with the flat columns. Blank input
-/// clears the service. Errors leave the record untouched. Returns the saved record and the
-/// embedding-release fan-out count.
-pub async fn set_artist_service(
-    cfg: &Config,
-    services: &Services,
-    db: &Db,
-    client: &reqwest::Client,
-    rec: &ArtistRecord,
-    field: ArtistField,
-    input: &str,
-) -> Result<(ArtistRecord, usize)> {
-    let mut edited = rec.clone();
-    if fetch_artist_service(services, &mut edited, field, input).await? {
-        let folder = sanitize_folder_name(&edited.name);
-        let _ = images::download_artist_hires(client, &cfg.artists_dir(), &folder, &edited.raw_data, 2000, None).await;
-        images::download_artist_fanart(client, &cfg.artists_dir(), &folder, &edited.raw_data, true).await;
-    }
-    commit_artist_edit(cfg, db, rec, edited)
 }
 
 /// Point a service identity at user input (a pasted URL or bare ID; blank clears it), fetching

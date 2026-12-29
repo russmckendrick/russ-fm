@@ -4,7 +4,7 @@
 //! "James Taylor", "Orlando Le Fleming", "Theodore Carasco". The line-up credits are stored with
 //! `role: "member"` so `collection.json` headlines the band alone and lists the line-up as
 //! secondary `members`. The role is set by [`mark_band_members`] at ingest (or by the
-//! `maintenance band-members` backfill) and can be edited by hand in the TUI credit editor.
+//! `maintenance band-members` backfill) and can be edited by hand in the app.
 //!
 //! It also maps Discogs `extraartists` (producers, engineers, session players, sleeve
 //! designers…) into the `credits` stored at `raw_data.discogs.credits` and the per-track

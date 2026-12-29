@@ -1,4 +1,4 @@
-//! `Db::list_boxsets` / `Db::boxset_member_counts`: the queries behind the TUI Boxsets screen.
+//! `Db::list_boxsets` / `Db::boxset_member_counts`: the queries behind the app's Box sets.
 
 use std::path::{Path, PathBuf};
 

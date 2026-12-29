@@ -185,7 +185,7 @@ pub struct TracklistCandidate {
     pub tracklist: Value,
 }
 
-/// A box-format release row for the TUI Boxsets screen.
+/// A box-format release row for the app's Box sets.
 #[derive(Debug, Clone, Serialize)]
 pub struct BoxsetSummary {
     pub discogs_id: String,
@@ -389,16 +389,6 @@ impl Db {
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
         Ok(rows)
-    }
-
-    /// Set of artist ids that have meaningful enrichment (for list badges).
-    pub fn enriched_artist_ids(&self) -> Result<HashSet<String>> {
-        let conn = self.conn()?;
-        let mut stmt = conn.prepare(&format!("SELECT id FROM artists WHERE {ARTIST_ENRICHED}"))?;
-        let ids = stmt
-            .query_map([], |r| r.get::<_, String>(0))?
-            .collect::<rusqlite::Result<HashSet<_>>>()?;
-        Ok(ids)
     }
 
     /// Set of release discogs_ids that have meaningful enrichment (for list badges).
@@ -699,22 +689,30 @@ impl Db {
         Ok(rec)
     }
 
-    /// All releases as full records (for collection.json generation).
+    /// All releases as full records (for collection.json generation). Their raw service data
+    /// runs to well over a gigabyte in memory: use [`Db::filter_map_releases`] where a part will do.
     pub fn get_all_releases(&self) -> Result<Vec<ReleaseRecord>> {
+        self.filter_map_releases(Some)
+    }
+
+    /// What `f` keeps of each release, read one at a time.
+    pub fn filter_map_releases<T>(&self, mut f: impl FnMut(ReleaseRecord) -> Option<T>) -> Result<Vec<T>> {
         let conn = self.conn()?;
         let mut stmt = conn.prepare("SELECT * FROM releases")?;
         let rows = stmt
             .query_map([], row_to_release)?
+            .filter_map(|r| r.map(&mut f).transpose())
             .collect::<rusqlite::Result<Vec<_>>>()?;
         Ok(rows)
     }
 
-    /// Every artist record (the web UI's data-health checks).
-    pub fn get_all_artists(&self) -> Result<Vec<ArtistRecord>> {
+    /// What `f` makes of each artist record, read one at a time.
+    pub fn map_artists<T>(&self, mut f: impl FnMut(ArtistRecord) -> T) -> Result<Vec<T>> {
         let conn = self.conn()?;
         let mut stmt = conn.prepare("SELECT * FROM artists")?;
         let rows = stmt
             .query_map([], row_to_artist)?
+            .map(|a| a.map(&mut f))
             .collect::<rusqlite::Result<Vec<_>>>()?;
         Ok(rows)
     }
@@ -725,19 +723,16 @@ impl Db {
     /// every release JSON that would render it.
     pub fn releases_embedding_artist(&self, discogs_id: Option<&str>, name: &str) -> Result<Vec<ReleaseRecord>> {
         let name_lower = name.to_lowercase();
-        let all = self.get_all_releases()?;
-        Ok(all
-            .into_iter()
-            .filter(|r| {
-                r.artists.as_array().is_some_and(|entries| {
-                    entries.iter().any(|e| {
-                        let by_id = discogs_id.is_some() && e.get("discogs_id").and_then(|d| d.as_str()) == discogs_id;
-                        let by_name = e.get("name").and_then(|n| n.as_str()).is_some_and(|n| n.to_lowercase() == name_lower);
-                        by_id || by_name
-                    })
+        self.filter_map_releases(|r| {
+            let embeds = r.artists.as_array().is_some_and(|entries| {
+                entries.iter().any(|e| {
+                    let by_id = discogs_id.is_some() && e.get("discogs_id").and_then(|d| d.as_str()) == discogs_id;
+                    let by_name = e.get("name").and_then(|n| n.as_str()).is_some_and(|n| n.to_lowercase() == name_lower);
+                    by_id || by_name
                 })
-            })
-            .collect())
+            });
+            embeds.then_some(r)
+        })
     }
 
     /// All release discogs_ids (for batch regeneration/verification).
@@ -1255,7 +1250,7 @@ impl Db {
     }
 
     /// Merge a Perplexity description object into the canonical top-level `raw_data.perplexity`
-    /// (the location the pipeline, TUI editor and `release_services` use), clearing any legacy
+    /// (the location the pipeline, the editor and `release_services` use), clearing any legacy
     /// `raw_data.services.perplexity` so a row never carries both.
     pub fn update_release_perplexity_description(&self, discogs_id: &str, data: &Value) -> Result<bool> {
         let conn = self.conn()?;

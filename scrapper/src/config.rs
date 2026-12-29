@@ -247,7 +247,7 @@ fn default_log_file() -> String {
     "logs/scrapper.log".to_string()
 }
 
-/// The local AI upscaler (`scrapper upscale`, the web UI's Upscale buttons): Upscayl's bundled
+/// The local AI upscaler (`scrapper upscale`, the app's Images side): Upscayl's bundled
 /// `upscayl-bin` (Real-ESRGAN). Blank paths are found: `UPSCAYL_BIN`, then `upscayl-bin` on
 /// the PATH, then `/Applications/Upscayl.app`.
 #[derive(Debug, Clone, Serialize, Deserialize)]

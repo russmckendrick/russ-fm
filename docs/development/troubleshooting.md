@@ -129,7 +129,7 @@ Common issues and solutions for russ.fm development and deployment.
 **Solution:**
 ```bash
 cd scrapper
-./install.sh   # installs `scrapper` to ~/.cargo/bin
+./install.sh   # installs `scrapper` to ~/.cargo/bin (and the app to /Applications)
 ```
 Ensure `~/.cargo/bin` is on your `PATH`. To run without installing, use `cargo run -- <cmd>` from inside `scrapper/`.
 

@@ -83,7 +83,7 @@ Main collection index used for album listings.
 > **Phase 1 data-leverage update (May 2026):** the five fields `styles`, `formats`, `format_primary`, `labels`, `country`, `lastfm_listeners` were added to the collection.json index so faceted browse pages and Stats v2 don't need to lazy-load every per-album JSON. They are denormalised at index time by the collection generator ([`scrapper/src/output/collection.rs`](../../scrapper/src/output/collection.rs)).
 >
 > collection.json is regenerated after every mutating scrapper action — collection runs, CLI
-> `--save` commands, and every TUI detail-editor edit/refresh — so it always reflects the DB.
+> `--save` commands, and every edit or refresh in the app — so it always reflects the DB.
 >
 > **Original year (Sep 2026):** `year_original` sits right after `date_release_year`. It comes
 > from `raw_data.discogs.master_year` on the release row (the Discogs master's `year`); without
@@ -113,8 +113,8 @@ Main collection index used for album listings.
 > facet browse, the genre explorer, and wrapped — the helper is
 > [`src/lib/boxsets.ts`](../../src/lib/boxsets.ts). The `boxset` key inside DB `raw_data` is
 > deliberately not emitted into the public album JSON (`release_services` whitelists keys).
-> The same `raw_data.boxset` object can instead carry `single_release: true` (set from the TUI
-> Boxsets screen) on a box-format release that is really one album; it has no parent link, so
+> The same `raw_data.boxset` object can instead carry `single_release: true` (set under
+> Box sets in the app) on a box-format release that is really one album; it has no parent link, so
 > the generator ignores it and nothing reaches collection.json or the album JSON.
 
 ---
@@ -857,7 +857,7 @@ CREATE INDEX idx_releases_year ON releases(year);
 > no master) and `master_year`, the master's original release year. `master_year: null` means
 > "looked up, no master or no year"; an absent key means not looked up yet (or the lookup
 > failed), which is what `backfill-original-years` picks up. Set by `process_release`, the
-> detail editor's Discogs refresh and the backfill; no schema change.
+> editor's Discogs refresh and the backfill; no schema change.
 
 #### artists
 

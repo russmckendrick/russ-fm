@@ -6,7 +6,9 @@ The backend is the `scrapper` Rust binary. Once installed via `cd scrapper && ./
 it runs from any directory (it registers `~/.config/scrapper/config.json` pointing at the
 scrapper folder). To run against source without installing, substitute `cargo run -- <cmd>`
 (from inside `scrapper/`) for `scrapper <cmd>` below. Run `scrapper <cmd> --help` for the
-authoritative flag list of any subcommand.
+authoritative flag list of any subcommand. `scrapper` alone lists them.
+
+Every command here can also be run from [Scrapper.app](./desktop-app.md), under Commands.
 
 ## Subcommands
 
@@ -15,16 +17,6 @@ authoritative flag list of any subcommand.
 `backfill-videos`, `backfill-original-years`, `backfill-formats`, `backfill-tracklists`,
 `backfill-credits`, `backfill-identities`, `backfill-artist-discogs`, `backfill-fanart`, `upscale`,
 `maintenance`.
-
-## Bare invocation
-
-With no subcommand, `scrapper` starts the [web UI](./web-ui.md) and opens it in the browser.
-
-| Option | Type | Default | Description |
-|--------|------|---------|-------------|
-| `--tui` | FLAG | `false` | Open the terminal UI instead of the web UI |
-| `--port` | NUMBER | `7878` | Web UI port; the next free port is used if it's taken |
-| `--no-open` | FLAG | `false` | Start the web UI without opening a browser |
 
 ## Global Options
 
@@ -109,15 +101,13 @@ local candidates. Use **Master ID** to distinguish same-title releases from the 
 Choose a master or skip. Each selected main release gets its own enrichment and artwork
 choices, including Apple Music and Spotify matches.
 
-If Discogs denies access or the quota retries run out, discovery stops and Jobs shows
-**Failed**. Already saved members remain linked and the collection index reflects them.
-After checking credentials or waiting for quota, use **Discover albums** again without
-**Refetch**. Skip albums already linked to avoid refreshing them. A deliberate skip or
+If Discogs denies access or the quota retries run out, discovery stops and, in the app,
+Activity shows that it failed. Already saved members remain linked and the collection index reflects them.
+After checking credentials or waiting for quota, open the box again without fetching it. Skip albums already linked to avoid refreshing them. A deliberate skip or
 an empty search result counts as a skip.
 
-The same workflow is available inside the TUI from the **Boxsets** screen (Unprocessed view →
-`Enter`; `Ctrl+F` = `--force-refresh`), where the pickers are modal overlays — see
-[README.md](./README.md#boxsets-tui). Both fronts call `ops::release::discover_boxset`, so the
+The same workflow is under **Box sets** in the app — see [README.md](./README.md#box-sets).
+Both call `ops::release::discover_boxset`, so the
 matching rules and output are identical.
 
 In every `--boxset` run (discovery or manual linking), **existing hi-res artwork is kept**:
@@ -172,19 +162,19 @@ scrapper collection [OPTIONS]
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `--limit` | INT | - | Maximum items to process |
+| `--limit` | INT | - | Maximum items to process, newest first (1 with `--interactive`) |
 | `--from` | INT | 0 | Start index |
 | `--to` | INT | - | End index |
 | `--resume` | FLAG | `false` | Resume previous run |
 | `--dry-run` | FLAG | `false` | Preview without saving |
 | `--force-refresh` | FLAG | `false` | Ignore cache |
-| `--interactive` | FLAG | `false` | Drop into the interactive TUI |
+| `--interactive` | FLAG | `false` | Choose each service match and review each description |
 | `--save` | FLAG | `false` | Save to public directory |
 | `--prefer` | CHOICE | - | Preferred data/image source |
 
-Plain `collection` runs headless; `collection --interactive` opens the TUI, processes the
-newest N releases (`--limit`, default 1), then shows the Collection picker of releases not yet
-processed (see [Collection picker](./README.md#collection-picker-tui)).
+Plain `collection` takes the best match for everything. `--interactive` stops to ask, so it takes only
+the newest release unless given `--limit` or `--to`. To pick from the releases not yet processed, use
+[Arrivals](./README.md#arrivals) in the app.
 
 ### Examples
 
@@ -192,7 +182,7 @@ processed (see [Collection picker](./README.md#collection-picker-tui)).
 # Process entire collection (headless)
 scrapper collection
 
-# Interactive TUI
+# The newest release, choosing its matches
 scrapper collection --interactive
 
 # Resume interrupted processing
@@ -246,7 +236,7 @@ scrapper artist <ARTIST_NAME> [OPTIONS]
 | `--theaudiodb` | FLAG | `false` | Include TheAudioDB |
 | `--perplexity` | FLAG | `false` | Use Perplexity for artist descriptions |
 | `--perplexity-context` | STRING | - | Extra artist identity context for Perplexity |
-| `--fanart` | STRING | - | Which TheAudioDB fanart the site may use, without re-scraping: `off`, the numbers to use (`1,2`), or `auto` for all. Saved as `raw_data.overrides.fanart` (the **Fanart** field in the TUI and web UI editors) |
+| `--fanart` | STRING | - | Which TheAudioDB fanart the site may use, without re-scraping: `off`, the numbers to use (`1,2`), or `auto` for all. Saved as `raw_data.overrides.fanart` (the **Fanart** field in the app) |
 | `--hero` | STRING | - | The image on the site's artist poster: `auto`, `photo` (the artist photo), or a fanart (`fanart02`). Saved as `raw_data.overrides.hero` (**Hero image** field) |
 | `--photo` | STRING | - | A fanart the site uses as the artist photo (avatar, cards) instead of the downloaded one: `fanart01`, or `auto`. Saved as `raw_data.overrides.photo` (**Artist photo** field) |
 
@@ -639,7 +629,7 @@ scrapper backfill-artist-discogs && pnpm run generate-explore
   their `processed_at` changes). Nothing else on the row is touched.
 - A new release does this for its own artists after `save_release`
   (`refresh_release_artists`), so new records don't need the backfill.
-- The web UI's Data health page flags these artists ("No Discogs artist detail") with a per-artist
+- **Gaps** in the app flags these artists ("No Discogs artist detail") with a per-artist
   and a batch fix.
 
 ---
@@ -690,7 +680,7 @@ scrapper backfill-fanart
 - The first full run fetched 1,991 images for 764 artists (about 380 MB) in a few minutes; 506
   artists have no fanart on TheAudioDB.
 - New artists, and any artist whose photo is downloaded again (`artist`, a service edit, a
-  rename in the web UI), get their fanart at the same time, so this is only needed for artists
+  rename in the app), get their fanart at the same time, so this is only needed for artists
   stored before. A rename carries the fanart files with the folder.
 - The files sit beside the photo but nothing uses them yet: the site build only reads
   `-hi-res.jpg`, so they don't reach R2 or the worker bundle.
@@ -740,8 +730,8 @@ scrapper upscale --restore artist/johnny-cash/johnny-cash-hi-res.jpg
 - Only images under their target are listed, so a run that stops can simply be started again.
   Upscaled artist photos and fanart keep their proportions, so `-image.json` placement stays
   right; the command prints the `generate-artist-images --only` line to refresh their sizes.
-- The same upscale is the **Upscale** button on the web UI's Images tab
-  ([web-ui.md](./web-ui.md#images-and-the-upscaler)).
+- The app does the same to one picture at a time, on a record's or artist's Images side
+  ([desktop-app.md](./desktop-app.md#images-and-the-upscaler)).
 
 ---
 

@@ -1,33 +1,44 @@
 #!/usr/bin/env bash
-# Build the `scrapper` binary and register this folder as its data root so `scrapper` can be run
-# from anywhere. Installs to ~/.cargo/bin and writes ~/.config/scrapper/config.json (a pointer to
-# this folder, where the real config.json + database + secrets live).
+# Build and install both halves of the scrapper, and register this folder as their data root:
+#   - the `scrapper` command, to ~/.cargo/bin
+#   - Scrapper.app, to /Applications, replacing the one there (SCRAPPER_APP_DIR to put it elsewhere)
+#   - ~/.config/scrapper/config.json, a pointer to this folder, where the real config.json,
+#     database and secrets live
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+APP_DIR="${SCRAPPER_APP_DIR:-/Applications}"
+APP="${APP_DIR}/Scrapper.app"
 
-echo "==> Installing scrapper from ${ROOT}"
-
-# The web UI (bare `scrapper`) is a Vite app embedded into the binary at compile time, so it
-# must be built first. Without pnpm the binary still installs; the browser shows how to build it.
-if command -v pnpm >/dev/null 2>&1; then
-  echo "==> Building the web UI (web/)"
-  pnpm --dir "${ROOT}/web" install --frozen-lockfile
-  pnpm --dir "${ROOT}/web" build
-else
-  echo "==> pnpm not found — skipping the web UI build (the CLI and \`scrapper --tui\` still work)"
+# Checked before the build, so there is no waiting only to be turned away.
+if pgrep -f "^${APP}/Contents/MacOS/scrapper-desktop" >/dev/null; then
+  echo "Scrapper is open. Quit it, then run this again." >&2
+  exit 1
 fi
 
-cargo install --path "${ROOT}" --force
+echo "==> Installing scrapper from ${ROOT}"
+cargo install --path "${ROOT}" --locked --force
 
 CONFIG_DIR="${XDG_CONFIG_HOME:-${HOME}/.config}/scrapper"
 mkdir -p "${CONFIG_DIR}"
 printf '{\n  "root": "%s"\n}\n' "${ROOT}" > "${CONFIG_DIR}/config.json"
 echo "==> Wrote ${CONFIG_DIR}/config.json (root → ${ROOT})"
 
+echo "==> Building Scrapper.app"
+"${ROOT}/desktop/packaging/bundle.sh"
+
+# Copied beside the old app and then swapped, so a failed copy leaves the old one in place.
+mkdir -p "${APP_DIR}"
+NEW="${APP_DIR}/.Scrapper.app.new"
+rm -rf "${NEW}"
+ditto "${ROOT}/target/bundle/Scrapper.app" "${NEW}"
+rm -rf "${APP}"
+mv "${NEW}" "${APP}"
+echo "==> Installed ${APP}"
+
 if command -v scrapper >/dev/null 2>&1; then
-  echo "==> Installed: $(command -v scrapper)"
-  echo "    Try it from anywhere:  scrapper  (web UI) · scrapper --tui · scrapper status"
+  echo "==> Installed $(command -v scrapper)"
+  echo "    Try it from anywhere:  open -a Scrapper · scrapper status"
 else
-  echo "==> Installed to ~/.cargo/bin/scrapper — ensure ~/.cargo/bin is on your PATH"
+  echo "==> Installed scrapper to ~/.cargo/bin. Put that folder on your PATH to use it from anywhere."
 fi

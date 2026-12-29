@@ -86,7 +86,7 @@ pub async fn run(cfg: &Config, args: BackfillFanartArgs) -> Result<()> {
     let mut done = 0usize;
     let mut sum = images::FanartOutcome::default();
     let force = args.force;
-    // Owned per download (not borrowed from `jobs`): the web UI runs commands on a spawned
+    // Owned per download (not borrowed from `jobs`): the app runs commands on a spawned
     // task, which needs this future to be `Send` for any lifetime.
     let mut results = stream::iter(jobs.into_iter().map(move |j| {
         let (client, artist_dir) = (client.clone(), artist_dir.clone());

@@ -31,8 +31,9 @@ pub enum OutputFormat {
 #[derive(Debug, Parser)]
 #[command(
     name = "scrapper",
-    about = "Music collection enrichment — web UI by default (--tui for the terminal UI), CLI subcommands for automation",
-    version
+    about = "Music collection enrichment",
+    version,
+    arg_required_else_help = true
 )]
 pub struct Cli {
     /// Path to config.json (defaults to ./config.json).
@@ -43,20 +44,8 @@ pub struct Cli {
     #[arg(long, global = true, default_value = "INFO")]
     pub log_level: String,
 
-    /// Open the terminal UI instead of the web interface (bare invocation only).
-    #[arg(long)]
-    pub tui: bool,
-
-    /// Port for the web interface; the next free port is used if it is taken.
-    #[arg(long, default_value_t = crate::web::DEFAULT_PORT)]
-    pub port: u16,
-
-    /// Start the web interface without opening a browser.
-    #[arg(long)]
-    pub no_open: bool,
-
     #[command(subcommand)]
-    pub command: Option<Command>,
+    pub command: Command,
 }
 
 #[derive(Debug, Subcommand)]
@@ -175,7 +164,7 @@ pub struct ReleaseArgs {
 }
 
 /// The subset of release fields that can be re-fetched from their source on their own.
-/// Mirrors `ReleaseField::refreshable()`, exposed here so the TUI's per-field refresh is
+/// Mirrors `ReleaseField::refreshable()`, exposed here so the app's per-field refresh is
 /// also reachable headlessly.
 #[derive(Debug, Clone, Copy, ValueEnum)]
 pub enum RefreshField {
@@ -199,6 +188,7 @@ pub enum RefreshField {
 pub struct CollectionArgs {
     #[arg(short, long)]
     pub username: Option<String>,
+    /// How many to process, newest first (with --interactive, 1 unless given).
     #[arg(short, long)]
     pub limit: Option<u32>,
     #[arg(long = "from")]
@@ -213,6 +203,7 @@ pub struct CollectionArgs {
     pub dry_run: bool,
     #[arg(short = 'f', long)]
     pub force_refresh: bool,
+    /// Choose each service match and review each description.
     #[arg(short, long)]
     pub interactive: bool,
     #[arg(long, value_enum)]
@@ -582,22 +573,11 @@ impl Cli {
     pub fn load_config(&self) -> anyhow::Result<Config> {
         Config::load(self.config.as_deref())
     }
-
-    /// True when this invocation launches the interactive TUI (so stderr logging must be
-    /// suppressed to avoid corrupting the alternate screen).
-    pub fn launches_tui(&self) -> bool {
-        match &self.command {
-            None => self.tui,
-            Some(Command::Collection(a)) => a.interactive,
-            _ => false,
-        }
-    }
 }
 
 /// Execute a CLI command. Returns once complete.
 pub async fn run(cli: Cli, cfg: Config) -> anyhow::Result<()> {
-    let command = cli.command.expect("dispatch only called with a subcommand");
-    match command {
+    match cli.command {
         Command::Status => cmd_status(&cfg),
         Command::Backup(a) => cmd_backup(&cfg, a),
         Command::Init(a) => cmd_init(a),
@@ -605,19 +585,7 @@ pub async fn run(cli: Cli, cfg: Config) -> anyhow::Result<()> {
         Command::Maintenance(c) => ops::maintenance::run(&cfg, c),
         Command::Test => ops::services::test_all(&cfg).await,
         Command::Release(a) => ops::release::run(&cfg, a).await,
-        Command::Collection(a) => {
-            // `--interactive` drops into the TUI (modal match-pickers + live feedback),
-            // processing the first N of the collection (newest first).
-            if a.interactive {
-                let count = a
-                    .limit
-                    .or_else(|| a.to.map(|t| t.saturating_sub(a.from.unwrap_or(0))))
-                    .unwrap_or(1) as usize;
-                crate::tui::run(cfg, crate::tui::Launch::Collection { count }).await
-            } else {
-                ops::collection::run(&cfg, a).await
-            }
-        }
+        Command::Collection(a) => ops::collection::run(&cfg, a).await,
         Command::Artist(a) => ops::artist::run(&cfg, a).await,
         Command::ArtistBatch(a) => ops::artist::run_batch(&cfg, a).await,
         Command::Report(a) => ops::report::run(&cfg, a).await,

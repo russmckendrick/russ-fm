@@ -1,7 +1,7 @@
-//! scrapper — music collection enrichment as a cohesive Rust web UI/TUI/CLI.
+//! scrapper — music collection enrichment, as a macOS app and a command line.
 //!
-//! Library crate holding the reusable core (config, db, ops, sanitize). The binary
-//! (`src/main.rs`) dispatches to the clap CLI, the ratatui TUI or the axum web UI.
+//! Library crate holding everything both share (config, db, ops, sanitize). `src/main.rs` is
+//! the clap CLI; the app (`desktop/`) links this crate and sits on [`workbench`].
 
 pub mod cli;
 pub mod config;
@@ -13,10 +13,9 @@ pub mod ops;
 pub mod output;
 pub mod sanitize;
 pub mod services;
-pub mod tui;
 pub mod upscale;
 pub mod util;
-pub mod web;
+pub mod workbench;
 
 pub use config::Config;
 pub use db::Db;

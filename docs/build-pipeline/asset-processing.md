@@ -141,8 +141,8 @@ node scripts/generate-album-colors.js --force
 pnpm run generate-colors --only fudge-38794683
 ```
 
-Both scripts can also be run from the scrapper's web UI (album and artist pages, and the
-Tools page); see [web-ui.md](../backend/web-ui.md).
+Both scripts can also be run from Scrapper.app (a record's or artist's own menu, and **Site
+assets**); see [desktop-app.md](../backend/desktop-app.md).
 
 **What it does:**
 1. Loads the existing `album-colors.json` and `album-swatches.json` (cache)

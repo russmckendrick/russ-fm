@@ -87,7 +87,7 @@ flowchart LR
     Commands --> Orchestrators
 ```
 
-The CLI exposes a global command group with shared options (`--config`, `--log-level`) and a subcommand per operation. `collection --interactive` drops into the TUI; plain `collection` runs headless.
+The CLI exposes a global command group with shared options (`--config`, `--log-level`) and a subcommand per operation. `--interactive` asks which match to use; without it the best one is taken. [Scrapper.app](../backend/desktop-app.md) runs the same commands.
 
 #### Orchestrator Layer
 
