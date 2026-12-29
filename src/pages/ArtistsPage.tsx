@@ -463,13 +463,13 @@ export function ArtistsPage() {
     <>
       {showWall && !pending ? (
         <>
-          {/* Pulled up under the sticky header (64px, 84px from md), which is see-through here. */}
+          {/* Pulled up under the sticky header (64px), which is see-through here. */}
           <IndexRoom
             room="artists"
             tint={flood?.top ?? 'transparent'}
             slotClassName="artist-poster"
             bottomInset={GLASS_STRADDLE_INSET}
-            className="-mt-16 h-[clamp(420px,120vw,620px)] md:-mt-[84px] md:h-[clamp(500px,70svh,770px)]"
+            className="-mt-16 h-[clamp(420px,120vw,620px)] md:h-[clamp(500px,70svh,770px)]"
             renderSlot={(i, size) => {
               const a = posters[i];
               return a ? (

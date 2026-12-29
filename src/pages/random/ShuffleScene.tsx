@@ -223,9 +223,9 @@ export function ShuffleScene({ albums }: { albums: Album[] }) {
         {chasing ? '' : `${shown.release_artist}, ${title}`}
       </p>
 
-      {/* Pulled up under the sticky header (64px, 84px from md), which is see-through here. */}
-      <div className="relative -mt-16 md:-mt-[84px]">
-      <div ref={wrap} className="relative h-[clamp(420px,120vw,620px)] md:h-[clamp(500px,70svh,770px)] lg:h-[clamp(620px,96svh,1100px)]">
+      {/* Pulled up under the sticky header (64px), which is see-through here. */}
+      <div className="relative -mt-16">
+      <div ref={wrap} className="relative h-[clamp(420px,120vw,620px)] md:h-[clamp(500px,70svh,770px)] lg:h-[clamp(560px,82svh,980px)]">
         <IndexRoom
           room={ROOM}
           tint={flood.flood}

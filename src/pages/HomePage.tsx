@@ -182,8 +182,8 @@ function Hero({ featured, colours }: { featured: Album[]; colours: Record<string
 
   return (
     <>
-      {/* Pulled up under the sticky header (64px, 84px from md), which is see-through here. */}
-      <div className="relative -mt-16 md:-mt-[84px]">
+      {/* Pulled up under the sticky header (64px), which is see-through here. */}
+      <div className="relative -mt-16">
         <ReleaseRoom
           records={records}
           active={index}
@@ -191,7 +191,7 @@ function Hero({ featured, colours }: { featured: Album[]; colours: Record<string
           onShown={setView}
           tint={flood.flood}
           bottomInset={bandInset}
-          className="h-[clamp(460px,78svh,940px)] lg:h-[clamp(620px,96svh,1100px)]"
+          className="release-hero"
         />
       {/* The credit sits on the room itself, on glass: no band of its own. */}
       <section ref={bandRef} className="glass-band" style={{ '--band-tint': flood.flood } as CSSProperties}>

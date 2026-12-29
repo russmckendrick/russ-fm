@@ -797,7 +797,7 @@ ignored.
   each linking to its record, pulled up under the see-through header
   (`usePageFlood` with `room: true`). The credit is a glass band laid out as on
   the home hero (see [release room](./release-room.md#the-band)): from `lg` the
-  room is `96svh` and the whole band lies over it (`useGlassBand` gives the
+  room targets `82svh` and the whole band lies over it (`useGlassBand` gives the
   rail its `bottomInset`); below, it straddles the photo's bottom edge. It holds
   the mono pressing line (format, year, label, country), the condensed title
   (linked, `FitTitle` in `.room-title-box`), the artist (linked) with up to
@@ -855,7 +855,8 @@ ignored.
 **Routes:** `/tv` (channel 01, Latest additions), `/tv/:channel` (a channel slug such
 as `/tv/electronic`; an unknown slug redirects to `/tv`), `/tv/:channel/:video` (one
 video, e.g. `/tv/electronic/sneaker-pimps-6-underground-2eBZqmL8ehg`) and `/tv/guide`
-(`TvGuidePage`). The nav has a TV item.
+(`TvGuidePage`). TV is a direct link in the main navigation and appears in
+the Collection group on mobile.
 
 - **Artist channels.** `/tv/artist/:slug` and `/tv/artist/:slug/:video`
   (`TvArtistPage`) play one artist's videos on the same scene: channel `AR`, named after
@@ -930,7 +931,7 @@ built once per tab by `buildChannels()` in `src/lib/tv.ts` (see
   click or drag to jump, with a time bubble; arrows ±5s, Page Up/Down ±30s, Home/End).
   Below `lg` the buttons drop to one row under the credit.
 - **Header.** On `/tv` and channel pages (not the guide) the room is pulled up under
-  the sticky header (`-mt-16 md:-mt-[84px]`, with `TvRoom`'s `topInset` keeping the set
+  the sticky header (`-mt-16`, with `TvRoom`'s `topInset` keeping the set
   centred in the visible part), and `Navigation` draws the header see-through with
   cream text while at the top; it turns the usual dark once scrolled. On every `/tv`
   page the logo is `TvMark` (a little CRT with the current sleeve on its screen) in

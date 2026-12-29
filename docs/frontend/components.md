@@ -330,12 +330,14 @@ All three are exported from `@/components/layout`.
 
 ### Navigation (`src/components/Navigation.tsx`)
 
-Sticky header that shares the page's flood colour.
+The sticky header is 64px high at every width. Rooms use `-mt-16` to extend
+behind the menu and reserve `HEADER_INSET` from `useGlassBand.ts` when
+positioning sleeves, posters and TV sets. The Galaxy and The Thread subtract
+the same height from their full-screen views.
 
 - Reads `useFloodValue()`: while the page is at the top the header is
-  painted in the hero's flood and ink, so header and hero read as one
-  surface. After 120px of scroll it turns to near-opaque dark ground
-  (`rgba(14,13,12,.97)`, no backdrop blur) with cream text.
+  transparent over rooms and otherwise uses the page's flood and ink.
+  After 120px of scroll it uses the page's opaque `--ground` with cream text.
 - The browser's own toolbar follows the header (the flood at the top, the
   page's `--ground` once scrolled). Desktop Safari 26+ ignores `theme-color`
   and tints its toolbar from the `<body>` background, which it watches live.
@@ -345,41 +347,25 @@ Sticky header that shares the page's flood colour.
   The `<meta name="theme-color">` in `index.html` is updated at the same time
   for older Safari, iOS and Chrome on Android. (A fixed strip over the header,
   WebKit's documented source on iOS, did not tint desktop Safari.)
-- The logo is `SpinningMark` (a record at 33⅓) beside the `russ.fm`
-  wordmark (on `/tv` pages it is `TvMark` instead, and on `/tv` and channel pages the
-  header is see-through with cream text over the room until scrolled; on an
-  artist page it is see-through too, so the hero photo runs up under it untouched:
-  the links keep the flood's ink with a halo of the flood colour (`text-shadow`),
-  and the outlined controls (search, Shuffle, Last.fm, menu) get their own pill of
-  the flood with the photo blurred behind (`.nav-over-photo` in `player.css`). A
-  scrim of the flood used to sit behind it, but it tinted a box across the photo). Over a
-  room photo (home, album, /albums, /artists, /stats, /shuffle, /tv) the cream logo and links
-  get a soft dark `text-shadow` instead (`.nav-over-room`), so they read over a pale wall. On pages that pass a `cover` to `usePageFlood` (home hero,
-  album, artist) the label carries that sleeve; elsewhere the label is the
-  page flood (cream on plain pages) with a printed mark so the spin reads.
-  The disc uses `.vinyl-lit` (lit rim and highlights) so it reads on the
-  dark ground. Once scrolled, the header is the page's tinted `--ground`, fully opaque so a
-  title passing under it never shows through.
-- `xl+`: Home / Albums / Artists / TV / Explore links, a Browse dropdown, Stats
-  and Wrapped as pills. The current page is a solid pill: ink on the flood
-  at the top, the flood itself once scrolled, so the colour follows you
-  down. Then a pill search field (`/` focuses it) with `SearchOverlay`, a
-  Shuffle pill and the Last.fm `UserProfileMenu`. Between `xl` and 1536px
-  (iPad landscape is 1366px) the links plus the search field don't fit, so
-  search stays the icon button + `MobileSearchModal` (`/` opens it) and the
-  Shuffle pill drops to its icon. On the Shuffle page the
-  Shuffle pill (and the mobile menu's Shuffle item) runs another shuffle in
-  place instead of reloading the page (`shuffleLink()`, `src/lib/shuffleLink.ts`).
-- Browse opens `BrowseMenuCards` (`src/components/browse/BrowseMenu.tsx`):
-  Overview, Genres, Labels, Decades, Countries and Coloured cards, each painted in its lead
-  sleeve's flood with a `FacetFan` of three sleeves. Leads are chosen so no
-  two cards share a hue. The facet grouping only runs while the menu is open.
-- Below `xl`: search and menu icon buttons (Shuffle and the profile menu
-  from `md`). The menu opens a full-screen panel in the flood colour with
-  every route in large display type and its count (records, artists,
-  genres, labels, decades, countries); the current page has a small
-  spinning record beside it. Body scroll is locked while it is open.
-  Search opens `MobileSearchModal`.
+- The logo links home. `SpinningMark` carries the current sleeve or the
+  page colour. TV pages use `TvMark`. Over a room or poster wall the
+  cream links have a soft dark shadow, and a gradient behind the menu
+  fades into the photo (`.nav-over-room` in `player.css`).
+- From `lg` (1024px), Albums, Artists and TV are direct links. Browse opens
+  `BrowseMenuCards` with Overview, Genres, Labels, Decades, Countries and
+  Coloured vinyl. The cards use three columns until `xl`, then six.
+  Explore opens The Galaxy, The Thread, Stats and Wrapped. A solid
+  pill marks the current section, including detail pages.
+- Search uses the inline field and `SearchOverlay` from `xl` (1280px).
+  At smaller widths the icon opens `MobileSearchModal`. The `/` shortcut
+  works with either control. The modal's close handler stays stable so
+  carousel updates leave its browser history entry intact.
+- Below `lg` the menu button opens a two-column panel grouped into
+  Collection, Browse and Explore. Counts appear from 380px wide.
+  Escape or navigation closes the panel and restores body scrolling.
+- Shuffle and Last.fm appear in the header from `md`. Phones put both
+  in the menu. On the Shuffle page, `shuffleLink()` requests a new record
+  in place through navigation state.
 - No theme toggle.
 
 **Props:** none (uses router and flood context).

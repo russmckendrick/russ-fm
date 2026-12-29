@@ -948,7 +948,7 @@ export function AlbumDetailPage() {
   ]).filter(Boolean).join(' · ');
   const bandArtists = album.artists && album.artists.length > 1 ? album.artists : [{ name: album.release_artist, uri_artist: album.uri_artist }];
   const roomHero = (
-    <div className="relative -mt-16 md:-mt-[84px]">
+    <div className="relative -mt-16">
       {isBox ? (
         <BoxTable
           boxUri={album.uri_release}
@@ -985,7 +985,7 @@ export function AlbumDetailPage() {
             />
           )}
           bottomInset={bandInset}
-          className="h-[clamp(460px,78svh,940px)] lg:h-[clamp(620px,96svh,1100px)]"
+          className="release-hero"
         />
       )}
       <section ref={bandRef} className="glass-band" style={{ '--band-tint': flood.flood } as React.CSSProperties}>

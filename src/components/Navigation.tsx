@@ -1,6 +1,7 @@
-import { useState, useEffect, useMemo, useRef, type CSSProperties } from "react";
+import { useState, useCallback, useEffect, useMemo, useRef, type CSSProperties } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Search, Menu, X, ChevronDown, Shuffle } from "lucide-react";
+import { Search, Menu, X, ChevronDown, Shuffle, Orbit, Waypoints, ChartColumn, CalendarDays } from "lucide-react";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { cn } from "@/lib/utils";
 import { SearchOverlay } from "./SearchOverlay";
 import { MobileSearchModal } from "./MobileSearchModal";
@@ -19,6 +20,7 @@ import { TvMark } from "@/components/tv/TvMark";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
 
@@ -31,11 +33,9 @@ type NavItem = {
 };
 
 const PRIMARY: NavItem[] = [
-  { path: "/", label: "Home" },
   { path: "/albums/1", label: "Albums", activePrefix: ["/albums", "/album/"], count: "records" },
   { path: "/artists/1", label: "Artists", activePrefix: ["/artists", "/artist/"], count: "artists" },
   { path: "/tv", label: "TV", activePrefix: "/tv" },
-  { path: "/explore", label: "Explore", activePrefix: "/explore" },
 ];
 
 const BROWSE: NavItem[] = [
@@ -47,12 +47,25 @@ const BROWSE: NavItem[] = [
   { path: "/coloured-vinyl", label: "Coloured vinyl", activePrefix: "/coloured-vinyl", count: "coloured" },
 ];
 
-const MORE: NavItem[] = [
-  { path: "/stats", label: "Stats", activePrefix: "/stats" },
-  { path: "/wrapped", label: "Wrapped", activePrefix: "/wrapped" },
+const EXPLORE = [
+  { path: "/explore", label: "The Galaxy", icon: Orbit },
+  { path: "/explore/thread", label: "The Thread", icon: Waypoints },
+  { path: "/stats", label: "Stats", activePrefix: "/stats", icon: ChartColumn },
+  { path: "/wrapped", label: "Wrapped", activePrefix: "/wrapped", icon: CalendarDays },
 ];
 
-const ALL_MOBILE: NavItem[] = [...PRIMARY, ...BROWSE, ...MORE, { path: SHUFFLE_PATH, label: "Shuffle", activePrefix: SHUFFLE_PATHS }];
+const MOBILE_GROUPS: { label: string; items: NavItem[] }[] = [
+  {
+    label: "Collection",
+    items: [
+      { path: "/", label: "Home" },
+      ...PRIMARY,
+      { path: SHUFFLE_PATH, label: "Shuffle", activePrefix: SHUFFLE_PATHS },
+    ],
+  },
+  { label: "Browse", items: BROWSE },
+  { label: "Explore", items: EXPLORE },
+];
 
 /** Scroll distance after which the header leaves the hero flood for the dark base. */
 const SOLID_AFTER = 120;
@@ -64,29 +77,22 @@ export function Navigation() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOverlayOpen, setSearchOverlayOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
-  const [isCompact, setIsCompact] = useState(false);
-  // Below 1536px the inline search field doesn't fit beside the full nav (iPad
-  // landscape is 1366px), so search is the icon button + modal there too.
-  const [searchIsIcon, setSearchIsIcon] = useState(false);
+  // The modal registers a history entry while open. Keep its close handler
+  // stable when the home carousel changes the header colour.
+  const closeMobileSearch = useCallback(() => setMobileSearchOpen(false), []);
+  const isCompact = !useMediaQuery("(min-width: 1024px)");
+  const searchIsIcon = !useMediaQuery("(min-width: 1280px)");
+  const [openMenu, setOpenMenu] = useState<"Browse" | "Explore" | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [scrolled, setScrolled] = useState(false);
-  const [browseOpen, setBrowseOpen] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    const check = () => {
-      const compact = window.innerWidth < 1280;
-      const iconSearch = window.innerWidth < 1536;
-      setIsCompact(compact);
-      setSearchIsIcon(iconSearch);
-      if (!compact) setMenuOpen(false);
-      if (iconSearch) setSearchOverlayOpen(false);
-      else setMobileSearchOpen(false);
-    };
-    check();
-    window.addEventListener("resize", check);
-    return () => window.removeEventListener("resize", check);
-  }, []);
+    if (isCompact) setOpenMenu(null);
+    else setMenuOpen(false);
+    if (searchIsIcon) setSearchOverlayOpen(false);
+    else setMobileSearchOpen(false);
+  }, [isCompact, searchIsIcon]);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > SOLID_AFTER);
@@ -99,7 +105,7 @@ export function Navigation() {
   // stays on the Shuffle page still closes the menus.
   useEffect(() => {
     setMenuOpen(false);
-    setBrowseOpen(false);
+    setOpenMenu(null);
   }, [location.key]);
 
   useEffect(() => {
@@ -112,11 +118,17 @@ export function Navigation() {
   // `/` focuses search. Ignored while typing or with a modifier held.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented) {
+        setMenuOpen(false);
+        setMobileSearchOpen(false);
+      }
       if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
       if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
       if (target?.isContentEditable) return;
       e.preventDefault();
+      setMenuOpen(false);
+      setOpenMenu(null);
       if (searchIsIcon) setMobileSearchOpen(true);
       else searchInputRef.current?.focus();
     };
@@ -124,12 +136,14 @@ export function Navigation() {
     return () => window.removeEventListener("keydown", onKey);
   }, [searchIsIcon]);
 
+  const path = location.pathname.replace(/\/+$/, "") || "/";
   const isActive = (item: NavItem) => {
+    if (item.path === "/explore") return path === "/explore" || (path.startsWith("/explore/") && path !== "/explore/thread");
     if (item.activePrefix) {
       const prefixes = Array.isArray(item.activePrefix) ? item.activePrefix : [item.activePrefix];
       return prefixes.some((p) => location.pathname.startsWith(p));
     }
-    return location.pathname === item.path || (item.path === "/" && location.pathname === "/home");
+    return path === item.path || (item.path === "/" && path === "/home");
   };
 
   // The TV pages (not the guide) and pages that open on a listening room (album,
@@ -138,7 +152,7 @@ export function Navigation() {
   const onTv = location.pathname === "/tv" || location.pathname.startsWith("/tv/");
   const overRoom = ((onTv && location.pathname !== "/tv/guide") || !!room) && !scrolled && !menuOpen;
   // An artist page runs its portrait up under the header too, but keeps the flood's ink.
-  const overPortrait = /^\/artist\/[^/]+\/*$/.test(location.pathname) && !scrolled && !menuOpen;
+  const overPortrait = !overRoom && /^\/artist\/[^/]+\/*$/.test(location.pathname) && !scrolled && !menuOpen;
   const solid = scrolled || menuOpen;
   // Over the portrait the header is see-through, so the photo runs up under it
   // untouched (a scrim of the flood tinted a box across the top of the photo).
@@ -148,8 +162,7 @@ export function Navigation() {
   // outlined controls (search, Shuffle, Last.fm, menu) get their own pill of
   // the flood (.nav-over-photo).
   const bg = overPortrait || overRoom ? "transparent" : menuOpen ? flood : scrolled ? "var(--ground)" : flood;
-  // Over a room photo the links are cream, so their halo is a soft shadow
-  // instead: enough to read over a pale wall (/artists) without a band.
+  // A soft shadow and a fading top shade keep links legible over pale walls.
   const halo = overPortrait
     ? `0 0 2px ${flood}, 0 0 10px ${flood}, 0 0 22px color-mix(in oklab, ${flood} 70%, transparent)`
     : overRoom
@@ -167,7 +180,7 @@ export function Navigation() {
   }, [tint]);
   useEffect(() => () => void document.body.style.removeProperty("background-color"), []);
   const fg = overRoom ? CREAM : menuOpen ? ink : scrolled ? CREAM : ink;
-  const browseActive = BROWSE.some(isActive);
+  const activeFacet = BROWSE.find(isActive);
   const hasFlood = flood !== GROUND;
   // The logo's label is the page colour; on plain pages it is cream.
   const markLabel = hasFlood ? flood : CREAM;
@@ -184,59 +197,76 @@ export function Navigation() {
     <>
       <header
         className={cn(
-          "sticky top-0 z-50 w-full transition-[background-color,color,box-shadow] duration-700",
+          "site-header sticky top-0 z-50 w-full transition-[background-color,color,box-shadow] duration-700",
           solid && !menuOpen && "shadow-[0_1px_0_rgba(251,247,239,.08)]",
           overPortrait && "nav-over-photo",
           overRoom && "nav-over-room",
         )}
         style={{ background: bg, color: fg, "--nav-flood": flood, "--nav-halo": halo } as CSSProperties}
       >
-        <div className="mx-auto flex h-16 w-full max-w-[1640px] items-center gap-5 px-5 md:h-[84px] md:px-10 lg:px-14 xl:gap-7">
-          <Link to="/" className="nav-halo flex shrink-0 items-center gap-2.5 md:gap-3" aria-label="russ.fm — home">
+        <div className="mx-auto flex h-16 w-full max-w-[1640px] items-center gap-4 px-5 md:px-10 lg:px-14 xl:gap-7">
+          <Link to="/" className="nav-halo flex shrink-0 items-center gap-2.5" aria-label="russ.fm — home">
             {onTv ? (
-              <TvMark size={isCompact ? 36 : 44} cover={cover} screen={hasFlood ? flood : INK} />
+              <TvMark size={isCompact ? 36 : 40} cover={cover} screen={hasFlood ? flood : INK} />
             ) : (
-              <SpinningMark size={isCompact ? 36 : 44} label={markLabel} cover={cover} look={markLook} />
+              <SpinningMark size={isCompact ? 36 : 40} label={markLabel} cover={cover} look={markLook} />
             )}
-            <span className="t-disp text-[22px] tracking-[-0.04em] md:text-[26px]">russ.fm</span>
+            <span className="t-disp text-[22px] tracking-[-0.04em] md:text-[24px]">russ.fm</span>
           </Link>
 
-          <nav aria-label="Primary" className="nav-halo hidden flex-1 items-center gap-1 xl:flex">
+          <nav aria-label="Primary" className="nav-halo hidden flex-1 items-center gap-1 lg:flex">
             {PRIMARY.map((item) => (
               <NavLink key={item.path} item={item} active={isActive(item)} activeStyle={activePill} />
             ))}
-            <DropdownMenu open={browseOpen} onOpenChange={setBrowseOpen}>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  className={cn(
-                    "inline-flex h-10 items-center gap-1 rounded-full border-2 px-4 text-[15px] font-bold transition-[opacity,background-color,color,border-color] duration-300",
-                    browseOpen ? "border-current opacity-100" : "border-transparent",
-                    !browseOpen && !browseActive && "opacity-70 hover:opacity-100",
-                  )}
-                  style={browseActive && !browseOpen ? activePill : undefined}
-                >
-                  Browse
-                  <ChevronDown className={cn("h-4 w-4 transition-transform duration-300", browseOpen && "rotate-180")} aria-hidden />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                align="start"
-                sideOffset={12}
-                collisionPadding={24}
-                className="w-[min(1200px,calc(100vw-48px))] rounded-[26px] border-0 bg-[color:var(--ground-2)] p-3 text-[color:var(--cream)] shadow-[0_40px_80px_-24px_rgba(0,0,0,.7)]"
-              >
-                <BrowseMenuCards isActive={(path) => location.pathname.startsWith(path)} />
-              </DropdownMenuContent>
-            </DropdownMenu>
-            {MORE.map((item) => (
-              <NavLink key={item.path} item={item} active={isActive(item)} activeStyle={activePill} />
-            ))}
+            {(["Browse", "Explore"] as const).map((label) => {
+              const open = openMenu === label;
+              const active = label === "Browse" ? !!activeFacet : EXPLORE.some(isActive);
+              return (
+                <DropdownMenu key={label} open={open} onOpenChange={(next) => setOpenMenu(next ? label : null)}>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      className={cn(
+                        "inline-flex h-10 items-center gap-1 rounded-full border-2 px-3 text-[15px] font-bold transition-colors",
+                        open ? "border-current" : "border-transparent",
+                        !open && !active && "opacity-90 hover:opacity-100",
+                      )}
+                      style={active && !open ? activePill : undefined}
+                    >
+                      {label}
+                      <ChevronDown className={cn("h-4 w-4 transition-transform", open && "rotate-180")} aria-hidden />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    align="start"
+                    sideOffset={12}
+                    collisionPadding={24}
+                    className={cn(
+                      "max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto",
+                      label === "Browse" ? "w-[min(1200px,calc(100vw-48px))] rounded-[26px] p-3" : "w-56",
+                    )}
+                  >
+                    {label === "Browse" ? (
+                      <BrowseMenuCards isActive={(path) => activeFacet?.path === path} />
+                    ) : (
+                      EXPLORE.map(({ icon: Icon, ...item }) => (
+                        <DropdownMenuItem key={item.path} asChild>
+                          <Link to={item.path} aria-current={isActive(item) ? "page" : undefined} className="gap-3 aria-[current=page]:bg-[color:var(--ground-3)]">
+                            <Icon size={18} aria-hidden />
+                            {item.label}
+                          </Link>
+                        </DropdownMenuItem>
+                      ))
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              );
+            })}
           </nav>
 
           <div className="ml-auto flex items-center gap-2 md:gap-3">
-            <div className="relative hidden min-[1536px]:block">
-              <label className="nav-search flex h-11 w-[260px] items-center gap-2.5 rounded-full border-2 border-current px-4 opacity-90 focus-within:opacity-100">
+            <div className="relative hidden xl:block">
+              <label className="nav-search flex h-11 w-[248px] items-center gap-2.5 rounded-full border-2 border-current px-4">
                 <Search className="h-[18px] w-[18px] shrink-0" aria-hidden />
                 <input
                   ref={searchInputRef}
@@ -248,7 +278,7 @@ export function Navigation() {
                     setSearchTerm(e.target.value);
                     if (!searchOverlayOpen) setSearchOverlayOpen(true);
                   }}
-                  className="min-w-0 flex-1 bg-transparent text-[14px] outline-none placeholder:text-current placeholder:opacity-60"
+                  className="min-w-0 flex-1 bg-transparent text-[14px] outline-none placeholder:text-current placeholder:opacity-90"
                   aria-label="Search the collection"
                 />
                 {searchTerm ? (
@@ -278,16 +308,16 @@ export function Navigation() {
               />
             </div>
 
-            <Link {...shuffleLink(location.pathname)} className="pill pill-sm hidden md:inline-flex xl:max-[1535px]:px-3.5" aria-label="Shuffle — a random record">
+            <Link {...shuffleLink(location.pathname)} className="pill pill-sm hidden md:inline-flex" aria-label="Shuffle — a random record">
               <Shuffle className="h-4 w-4" aria-hidden />
-              <span className="xl:max-[1535px]:hidden">Shuffle</span>
+              <span>Shuffle</span>
             </Link>
 
             <button
               type="button"
               aria-label="Search"
-              onClick={() => setMobileSearchOpen(true)}
-              className="icon-btn border-2 border-current min-[1536px]:hidden"
+              onClick={() => { setMenuOpen(false); setMobileSearchOpen(true); }}
+              className="icon-btn border-2 border-current xl:hidden"
             >
               <Search className="h-5 w-5" />
             </button>
@@ -300,8 +330,9 @@ export function Navigation() {
               type="button"
               aria-label={menuOpen ? "Close menu" : "Open menu"}
               aria-expanded={menuOpen}
+              aria-controls={menuOpen ? "mobile-menu" : undefined}
               onClick={() => setMenuOpen((v) => !v)}
-              className={cn("icon-btn border-2 border-current xl:hidden", menuOpen && "border-transparent")}
+              className={cn("icon-btn border-2 border-current lg:hidden", menuOpen && "border-transparent")}
               style={menuOpen ? { background: ink, color: flood === GROUND ? "var(--ground-2)" : flood } : undefined}
             >
               {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -318,7 +349,7 @@ export function Navigation() {
         />
       )}
 
-      <MobileSearchModal isOpen={mobileSearchOpen} onClose={() => setMobileSearchOpen(false)} />
+      <MobileSearchModal isOpen={mobileSearchOpen} onClose={closeMobileSearch} />
     </>
   );
 }
@@ -333,7 +364,9 @@ function useMenuCounts(): Counts | null {
     const albums = excludeBoxsetMembers(raw);
     return {
       records: albums.length,
-      artists: new Set(albums.map((a) => a.release_artist)).size,
+      artists: new Set(albums.flatMap((album) =>
+        (album.artists ?? []).filter((artist) => artist.uri_artist && artist.name !== "Various").map((artist) => artist.uri_artist),
+      )).size,
       genres: groupByFacet(FACETS.genre, albums).size,
       labels: groupByFacet(FACETS.label, albums).size,
       decades: groupByFacet(FACETS.decade, albums).size,
@@ -347,29 +380,32 @@ function MobileMenu({ background, ink, isActive }: { background: string; ink: st
   const counts = useMenuCounts();
   const { pathname } = useLocation();
   return (
-    <div className="flood-surface fixed inset-0 z-40 overflow-y-auto pt-16 md:pt-[84px] xl:hidden" style={{ background, color: ink }}>
-      <nav aria-label="Menu" className="mx-auto flex max-w-[720px] flex-col px-5 pb-16 pt-4 md:px-10">
-        {ALL_MOBILE.map((item) => {
-          const active = isActive(item);
-          const count = item.count && counts ? counts[item.count] : null;
-          return (
-            <Link
-              key={item.path}
-              {...(item.path === SHUFFLE_PATH ? shuffleLink(pathname) : { to: item.path })}
-              aria-current={active ? "page" : undefined}
-              className={cn(
-                "flex items-center gap-3 border-b py-3.5 md:py-4",
-                active ? "opacity-100" : "opacity-75 hover:opacity-100",
-              )}
-              style={{ borderColor: "currentColor", borderBottomWidth: 1 }}
-            >
-              {active && <SpinningMark size={30} label={CREAM} className="md:h-10 md:w-10" />}
-              <span className="t-disp flex-1 text-[32px] md:text-[48px]">{item.label}</span>
-              {count != null && <span className="t-mono text-[12px] font-bold md:text-[14px]">{count.toLocaleString()}</span>}
-            </Link>
-          );
-        })}
-        <div className="mt-8 md:hidden">
+    <div className="flood-surface fixed inset-0 z-40 overflow-y-auto overscroll-contain pt-16 lg:hidden" style={{ background, color: ink }}>
+      <nav id="mobile-menu" aria-label="Menu" className="mx-auto flex max-w-[680px] flex-col gap-6 px-5 pb-12 pt-4 md:px-10">
+        {MOBILE_GROUPS.map(({ label, items }) => (
+          <section key={label} aria-label={label}>
+            <h2 className="t-mono mb-2 text-xs font-bold uppercase tracking-widest opacity-75">{label}</h2>
+            <div className="grid grid-cols-2 gap-x-3 gap-y-1">
+              {items.map((item) => {
+                const active = isActive(item);
+                const count = item.count && counts ? counts[item.count] : null;
+                return (
+                  <Link
+                    key={item.path}
+                    {...(item.path === SHUFFLE_PATH ? shuffleLink(pathname) : { to: item.path })}
+                    aria-current={active ? "page" : undefined}
+                    className="flex min-h-11 items-center justify-between gap-1 rounded-xl px-2.5 text-[15px] font-bold sm:text-lg"
+                    style={{ background: active ? ink : "color-mix(in oklab, currentColor 8%, transparent)", color: active ? background : ink }}
+                  >
+                    {item.label}
+                    {count != null && <span className="t-mono hidden text-[11px] opacity-75 min-[380px]:inline">{count.toLocaleString()}</span>}
+                  </Link>
+                );
+              })}
+            </div>
+          </section>
+        ))}
+        <div className="md:hidden">
           <UserProfileMenu />
         </div>
       </nav>
@@ -383,8 +419,8 @@ function NavLink({ item, active, activeStyle }: { item: NavItem; active: boolean
       to={item.path}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "inline-flex h-10 items-center rounded-full px-4 text-[15px] font-bold transition-[opacity,background-color,color] duration-300",
-        !active && "opacity-70 hover:opacity-100",
+        "inline-flex h-10 items-center rounded-full px-3 text-[15px] font-bold transition-[opacity,background-color,color] duration-300",
+        !active && "opacity-90 hover:opacity-100",
       )}
       style={active ? activeStyle : undefined}
     >

@@ -163,7 +163,7 @@ There is no sleeve sticker in the room.
 A translucent wash tints the room with the flood, as on `/tv`. The
 [room tint mask](./utilities.md#getroomtinturl) protects the sleeve and record. The page sets `room: true` in `usePageFlood`, and the header is
 see-through over the room until it scrolls (`overRoom` in `Navigation.tsx`);
-the room is pulled up under it with `-mt-16 md:-mt-[84px]`.
+the room is pulled up under it with `-mt-16`.
 
 The layout is a port of `TvRoom`'s: the photo covers the box, the sleeve
 is sized against the box, and the stand and turntable are framed together
@@ -186,8 +186,9 @@ The credit sits on the room itself, on glass, rather than on a solid band of
 the flood (`.glass-band` in `player.css`). The moving photo fades into the
 page ground behind the band, the text is cream, and the flood only
 warms the glass (`--band-tint`). From `lg` the whole band lies over the photo,
-and the room is taller to make space (`96svh`, against `78svh` below); under
-`lg` the stacked credit would hide the stand, so the band only straddles the
+and the shared `.release-hero` targets `80svh` with a width-based minimum
+to keep the sleeve clear of the links on short screens. Below `lg` the
+room targets `62svh` and the stacked credit straddles the
 photo's bottom edge by 120px (`--glass-over`). `useGlassBand`
 (`src/hooks/useGlassBand.ts`) measures the band and gives the room its
 `bottomInset`, so the stand centres in what the header and the band leave.

@@ -110,7 +110,7 @@ export function BrowseMenuCards({ isActive }: { isActive: (path: string) => bool
   }
 
   return (
-    <div className="grid grid-cols-6 gap-3">
+    <div className="grid grid-cols-3 gap-3 xl:grid-cols-6">
       {cards.map(card => (
         <DropdownMenuItem key={card.to} asChild className="p-0 focus:bg-transparent">
           <Link

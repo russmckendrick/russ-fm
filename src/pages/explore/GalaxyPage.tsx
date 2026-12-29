@@ -201,7 +201,7 @@ export function ExploreGalaxyPage() {
   );
 }
 
-/** Fills the screen under the sticky nav (64px, 84px from md). */
+/** Fills the screen under the sticky nav (64px). */
 function GalaxyShell({ children }: { children: React.ReactNode }) {
-  return <div className="relative h-[calc(100dvh-64px)] w-full overflow-hidden bg-[#0e0d0c] text-[color:var(--cream)] md:h-[calc(100dvh-84px)]">{children}</div>;
+  return <div className="relative h-[calc(100dvh-64px)] w-full overflow-hidden bg-[#0e0d0c] text-[color:var(--cream)]">{children}</div>;
 }

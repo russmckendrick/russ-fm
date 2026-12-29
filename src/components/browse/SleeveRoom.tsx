@@ -39,8 +39,8 @@ export function SleeveRoom({ room, tint, sleeves, renderInside, topShade }: Slee
       room={room}
       tint={tint}
       bottomInset={GLASS_STRADDLE_INSET}
-      // Pulled up under the sticky header (64px, 84px from md), which is see-through here.
-      className={cn('-mt-16 h-[clamp(420px,120vw,620px)] md:-mt-[84px] md:h-[clamp(500px,70svh,770px)]', topShade && 'room-top-shade')}
+      // Pulled up under the sticky header (64px), which is see-through here.
+      className={cn('-mt-16 h-[clamp(420px,120vw,620px)] md:h-[clamp(500px,70svh,770px)]', topShade && 'room-top-shade')}
       renderSlot={i => {
         const s = sleeves[i];
         if (!s) return null;

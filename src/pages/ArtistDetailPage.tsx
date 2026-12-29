@@ -9,7 +9,7 @@ import { ArtistShelf } from '@/components/artist/ArtistShelf';
 import { serviceIconFor } from '@/components/player/service-icon';
 import { PosterWall } from '@/components/artist/PosterWall';
 import { usePageTitle } from '@/hooks/usePageTitle';
-import { useGlassBand } from '@/hooks/useGlassBand';
+import { HEADER_INSET, useGlassBand } from '@/hooks/useGlassBand';
 import { useMetaTags } from '@/hooks/useMetaTags';
 import { useAlbumColorMap } from '@/hooks/useAlbumColors';
 import { phoneCrop, useArtistImageInfo, type HeroPhoto } from '@/lib/artistImage';
@@ -330,9 +330,13 @@ export function ArtistDetailPage() {
 
   return (
     <div>
-      {/* Pulled up under the sticky header (64px, 84px from md), which is see-through here. */}
-      <div className="relative -mt-16 md:-mt-[84px]">
-        <div className="artist-wall h-[clamp(420px,125vw,940px)] md:h-[clamp(460px,78svh,940px)] lg:h-[clamp(560px,94svh,1100px)]">
+      {/* Pulled up under the sticky header (64px), which is see-through here. */}
+      <div className="relative -mt-16">
+        <div
+          className="artist-wall h-[clamp(380px,110vw,800px)] md:h-[clamp(440px,68svh,840px)] lg:h-[clamp(540px,82svh,980px)]"
+          // A full-width wall sets a minimum poster height, even on a short screen.
+          style={{ minHeight: `min(1100px, ${wall.poster.height / wall.aspect}vw + ${HEADER_INSET + bandInset}px)` }}
+        >
           {imageInfo !== undefined && (
             <PosterWall
               wall={wall}

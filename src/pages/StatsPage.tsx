@@ -94,7 +94,7 @@ export function StatsPage() {
         room="stats"
         tint={flood?.top ?? 'transparent'}
         bottomInset={GLASS_STRADDLE_INSET}
-        className="-mt-16 h-[clamp(420px,120vw,620px)] md:-mt-[84px] md:h-[clamp(560px,86svh,900px)]"
+        className="-mt-16 h-[clamp(420px,120vw,620px)] md:h-[clamp(500px,76svh,840px)]"
         renderSlot={i => {
           const h = holders[i];
           const r = h && titles.get(h.s);

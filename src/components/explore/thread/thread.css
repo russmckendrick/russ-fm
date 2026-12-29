@@ -1,4 +1,4 @@
-/* /explore: The Thread. A full-height feed under the sticky nav (64px, 84px from md).
+/* /explore: The Thread. A full-height feed under the sticky nav (64px).
    Phone: the feed fills the screen. From 700px: a tall centred column with the
    details as a sheet. From 1180px: trail | feed | details, the feed as wide as the room between. */
 
@@ -7,9 +7,6 @@
   height: calc(100dvh - 64px);
   overflow: hidden;
   color: var(--cream);
-}
-@media (min-width: 768px) {
-  .thr-page { height: calc(100dvh - 84px); }
 }
 
 /* ---- stage and cards ---- */
@@ -276,7 +273,7 @@
 /* ---- tablet: the feed as a tall centred column ---- */
 @media (min-width: 700px) {
   .thr-stage, .thr-trail {
-    --thr-col: min(calc((100dvh - 84px - 40px) * 0.5625), 520px);
+    --thr-col: min(calc((100dvh - 64px - 40px) * 0.5625), 520px);
   }
   .thr-stage { inset: 20px auto 20px 50%; width: var(--thr-col); transform: translateX(-50%); border-radius: 20px; }
   .thr-trail { left: 50%; right: auto; width: var(--thr-col); transform: translateX(-50%); top: 20px; }

@@ -6,7 +6,7 @@ import { FitTitle, HeroRecord, SectionHeading, usePageFlood } from '@/components
 import { Scrubber } from '@/components/tv/Scrubber';
 import { isMissingThumb, useTv } from '@/components/tv/tv-context';
 import { useAlbumColorMap } from '@/hooks/useAlbumColors';
-import { useGlassBand } from '@/hooks/useGlassBand';
+import { HEADER_INSET, useGlassBand } from '@/hooks/useGlassBand';
 import { GLASS_TONE } from '@/lib/glassBand';
 import { getAlbumImageFromData } from '@/lib/image-utils';
 import { originalYear } from '@/lib/releaseYear';
@@ -72,15 +72,6 @@ export function TvScene({ channels, channel, videoId, videoCount }: TvSceneProps
   const slotRef = useCallback((el: HTMLDivElement | null) => setSlot(el), [setSlot]);
   useEffect(() => () => setSlot(null), [setSlot]);
 
-  // The header's height, which the room runs up under (matches Navigation: h-16, md:h-[84px]).
-  const [headerH, setHeaderH] = useState(() => (typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches ? 84 : 64));
-  useEffect(() => {
-    const mq = window.matchMedia('(min-width: 768px)');
-    const update = () => setHeaderH(mq.matches ? 84 : 64);
-    mq.addEventListener('change', update);
-    return () => mq.removeEventListener('change', update);
-  }, []);
-
   const [bandRef, bandInset] = useGlassBand<HTMLElement>();
 
   const [roomOverride, setRoomOverride] = useState<TvRoomId | null>(null);
@@ -122,16 +113,16 @@ export function TvScene({ channels, channel, videoId, videoCount }: TvSceneProps
 
   return (
     <div className="tv">
-      {/* Room: pulled up under the sticky header (64px, 84px from md), which is
+      {/* Room: pulled up under the sticky header (64px), which is
           see-through here, so the photo fills the top of the page. */}
-      <div className="relative -mt-16 md:-mt-[84px]">
+      <div className="relative -mt-16">
         <TvRoom
           header
           room={room}
           tint={f.flood}
           slotRef={slotRef}
           zoom={1.35}
-          topInset={headerH}
+          topInset={HEADER_INSET}
           bottomInset={bandInset}
           className="h-[404px] sm:h-[504px] md:h-[524px] lg:h-[clamp(640px,96svh,1100px)]"
           screen={

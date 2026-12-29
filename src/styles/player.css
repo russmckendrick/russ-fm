@@ -1549,6 +1549,27 @@ body {
   transform: scale(1.06);
 }
 
+.site-header .icon-btn {
+  width: 44px;
+  height: 44px;
+}
+
+/* Keep the navigation legible on light room photos without a hard edge. */
+.nav-over-room::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -32px;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(to bottom, rgba(11, 9, 7, 0.65), rgba(11, 9, 7, 0.42) 48%, transparent);
+}
+
+.nav-over-room .nav-search,
+.nav-over-room .pill,
+.nav-over-room .icon-btn {
+  background-color: rgba(11, 9, 7, 0.32);
+}
+
 /* The header over an artist hero photo is see-through (Navigation): the logo
    and links get a halo of the flood (only those: the search results open
    inside the header), and its outlined controls their own pill of the flood,
@@ -2085,6 +2106,19 @@ body {
   transition: background-color 0.8s var(--ease-out);
 }
 
+/* Home and album pages share a crop. Leave room for the sleeve above
+   the glass band even on a short, wide screen. */
+.release-hero {
+  height: clamp(400px, 62svh, 760px);
+}
+
+@media (min-width: 1024px) {
+  .release-hero {
+    height: clamp(550px, 80svh, 960px);
+    min-height: min(1100px, 24vw + 245px);
+  }
+}
+
 /* The album, home and TV bands' title: a one-line box the title scales into
    (FitTitle fitHeight), so the band keeps its height between records.
    column-reverse sits the title on the box's bottom edge while any overflow
@@ -2092,20 +2126,20 @@ body {
 .room-title-box {
   display: flex;
   flex-direction: column-reverse;
-  height: 52px;
+  height: 46px;
   margin: 4px 0 6px;
   overflow: hidden;
 }
 
 @media (min-width: 640px) {
   .room-title-box {
-    height: 66px;
+    height: 58px;
   }
 }
 
 @media (min-width: 1024px) {
   .room-title-box {
-    height: 84px;
+    height: 72px;
   }
 }
 

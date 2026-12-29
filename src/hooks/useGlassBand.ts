@@ -1,6 +1,9 @@
 import { useCallback, useRef, useState } from 'react';
 import { useMediaQuery } from './useMediaQuery';
 
+/** Space reserved above a room for Navigation (h-16 at every width). */
+export const HEADER_INSET = 64;
+
 /** The band's top fades in over this many pixels, which hold no text. */
 const GLASS_FADE = 40;
 /** Below `lg` the band only overlaps the photo by this much (--glass-over in player.css). */

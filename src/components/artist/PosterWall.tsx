@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { HeaderDepth } from '@/components/layout/HeaderDepth';
+import { HEADER_INSET } from '@/hooks/useGlassBand';
 import { useHeaderMotion } from '@/hooks/useHeaderMotion';
 import { Link } from 'react-router-dom';
 import { FitTitle } from '@/components/player';
@@ -36,15 +37,18 @@ interface PosterWallProps {
 }
 
 /**
- * The photo covers the box (times `zoom`), with the poster centred across and a
- * little above the middle of what the header leaves, the photo still covering it.
+ * Cover the box and centre the poster between the header and the credits.
+ * Ease off the extra zoom when it would push the poster under either one.
  */
 function layout(wall: ArtistWall, w: number, fullH: number, zoom: number, inset: number, bottom: number) {
-  const width = Math.max(w, fullH * wall.aspect) * zoom;
-  const height = width / wall.aspect;
   const p = wall.poster;
+  const available = fullH - inset - bottom;
+  const cover = Math.max(w, fullH * wall.aspect);
+  const fit = available * wall.aspect / (p.height / 100);
+  const width = Math.max(cover, Math.min(cover * zoom, fit));
+  const height = width / wall.aspect;
   const left = Math.min(0, Math.max(w - width, w / 2 - ((p.left + p.width / 2) / 100) * width));
-  const top = Math.min(0, Math.max(fullH - height, inset + (fullH - inset - bottom) * 0.47 - ((p.top + p.height / 2) / 100) * height));
+  const top = Math.min(0, Math.max(fullH - height, inset + available / 2 - ((p.top + p.height / 2) / 100) * height));
   const poster = { left: left + (p.left / 100) * width, top: top + (p.top / 100) * height, width: (p.width / 100) * width, height: (p.height / 100) * height };
   return { img: { left, top, width, height }, poster };
 }
@@ -59,7 +63,7 @@ function layout(wall: ArtistWall, w: number, fullH: number, zoom: number, inset:
  *  - the wall's own light and creases on the poster (the shade layer, multiplied).
  * A colour layer tints the whole wall, poster too, with the flood, as on /tv.
  */
-export function PosterWall({ wall, photo, photoPosition, onPhotoError, name, sleeves, tint, topInset, bottomInset = 0, zoom = 1.06, className }: PosterWallProps) {
+export function PosterWall({ wall, photo, photoPosition, onPhotoError, name, sleeves, tint, topInset = HEADER_INSET, bottomInset = 0, zoom = 1.06, className }: PosterWallProps) {
   const box = useRef<HTMLDivElement>(null);
   const motion = useHeaderMotion(box, 'shallow');
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
@@ -78,9 +82,7 @@ export function PosterWall({ wall, photo, photoPosition, onPhotoError, name, sle
     return () => ro.disconnect();
   }, []);
 
-  // The sticky header: 64px, 84px from md.
-  const inset = topInset ?? (size && size.w >= 768 ? 84 : 64);
-  const g = size ? layout(wall, size.w, size.h, zoom, inset, bottomInset) : null;
+  const g = size ? layout(wall, size.w, size.h, zoom, topInset, bottomInset) : null;
   const src = getArtistWallUrl(wall.id, 'hi-res');
   const medium = getArtistWallUrl(wall.id, 'medium');
   // The poster runs 3px under the cut-out's edge so no wall-coloured seam shows.

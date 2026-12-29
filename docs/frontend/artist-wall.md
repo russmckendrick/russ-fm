@@ -39,12 +39,13 @@ out (transparent) and sits over two layers:
 A translucent wash tints the moving wall and poster with the flood (7%).
 The static version uses a 16% colour blend. The page sets `room: true` in `usePageFlood`, so the header is
 see-through over the wall. The wall is pulled up under it
-(`-mt-16 md:-mt-[84px]`).
+(`-mt-16`).
 
-The photo covers the box (×1.06). The poster is centred across, and a
-little above the middle of what the header leaves. The box is
-`clamp(420px, 125vw, 940px)` tall on phones, where the poster is nearly
-full width, and `clamp(460px, 78svh, 940px)` from `md`.
+The photo covers the box and centres the poster between the menu and
+the credits. The wall targets `110vw` on phones, `68svh` from `md` and
+`82svh` from `lg`. Its minimum height uses the poster dimensions and the
+measured insets, capped at 1100px. Extra zoom (up to ×1.06) is applied
+only where the poster fits.
 
 The wall fades in once two things are ready: the wall photo has decoded,
 and the poster's photo has loaded or failed. So the poster never shows as
@@ -62,8 +63,7 @@ their own photo takes its place.
 ### The band
 
 The band is one row on glass over the bottom of the wall (`.glass-band`, as
-on the [release room](./release-room.md#the-band); the wall is `94svh` from
-`lg` to make space), warmed by the flood (`newestFlood`: the newest
+on the [release room](./release-room.md#the-band)), warmed by the flood (`newestFlood`: the newest
 addition's sleeve, skipping monochrome ones). On the left is a `<dl>`:
 
 - From and Formed (when the artist JSON has them)

@@ -75,7 +75,7 @@ export function RandomPage() {
 function RandomPageSkeleton() {
   return (
     <div aria-live="polite" aria-busy="true">
-      <div aria-hidden className="relative -mt-16 h-[clamp(380px,110vw,560px)] md:h-[clamp(440px,64svh,700px)] bg-[color:var(--ground)] md:-mt-[84px]" />
+      <div aria-hidden className="relative -mt-16 h-[clamp(380px,110vw,560px)] md:h-[clamp(440px,64svh,700px)] bg-[color:var(--ground)]" />
       <div aria-hidden className="h-[clamp(240px,30svh,300px)] animate-pulse bg-[color:var(--ground-2)] motion-reduce:animate-none" />
       <p className="sr-only">Loading collection</p>
     </div>
@@ -93,7 +93,7 @@ function RandomPageMessage({
 }) {
   return (
     <PageContainer variant="hero">
-      <section className="mx-auto flex min-h-[calc(100svh-64px)] w-full max-w-[1640px] items-center px-5 py-16 font-grot md:min-h-[calc(100svh-84px)] md:px-10 lg:px-14">
+      <section className="mx-auto flex min-h-[calc(100svh-64px)] w-full max-w-[1640px] items-center px-5 py-16 font-grot md:px-10 lg:px-14">
         <div className="max-w-[760px]">
           <p className="t-kicker mb-5 text-[color:var(--cream-dim)]">Shuffle</p>
           <h1 className="t-disp break-words text-[clamp(44px,8vw,104px)]">{title}</h1>

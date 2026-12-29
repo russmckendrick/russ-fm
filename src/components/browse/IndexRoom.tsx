@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { HEADER_INSET } from '@/hooks/useGlassBand';
 import { useHeaderMotion } from '@/hooks/useHeaderMotion';
 import { getIndexHeaderUrl } from '@/lib/image-utils';
 import { indexRoom, type IndexRoomId } from '@/lib/indexHeaders';
@@ -32,7 +33,7 @@ interface IndexRoomProps {
  * own light on them (the shade layer, multiplied). It shares the artist
  * wall's layer, shade, photo and tint styles (player.css).
  */
-export function IndexRoom({ room, renderSlot, slotClassName, renderOver, tint, topInset, bottomInset = 0, onLoaded, className }: IndexRoomProps) {
+export function IndexRoom({ room, renderSlot, slotClassName, renderOver, tint, topInset = HEADER_INSET, bottomInset = 0, onLoaded, className }: IndexRoomProps) {
   const box = useRef<HTMLDivElement>(null);
   const motion = useHeaderMotion(box, room === 'artists' || room === 'shuffle' ? 'shallow' : 'subtle');
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
@@ -57,15 +58,13 @@ export function IndexRoom({ room, renderSlot, slotClassName, renderOver, tint, t
 
   let g: { img: { left: number; top: number; width: number; height: number }; slots: CSSProperties[]; px: { width: number; height: number }[] } | null = null;
   if (size) {
-    // The sticky header: 64px, 84px from md.
-    const inset = topInset ?? (size.w >= 768 ? 84 : 64);
     // Cover the box (a little over), the row centred across and in what the header leaves.
     const width = Math.max(size.w, size.h * meta.aspect) * 1.02;
     const height = width / meta.aspect;
     const rowLeft = Math.min(...meta.slots.map(s => s.left)), rowRight = Math.max(...meta.slots.map(s => s.left + s.width));
     const rowTop = Math.min(...meta.slots.map(s => s.top)), rowBottom = Math.max(...meta.slots.map(s => s.top + s.height));
     const left = Math.min(0, Math.max(size.w - width, size.w / 2 - ((rowLeft + rowRight) / 200) * width));
-    const top = Math.min(0, Math.max(size.h - height, inset + (size.h - inset - bottomInset) / 2 - ((rowTop + rowBottom) / 200) * height));
+    const top = Math.min(0, Math.max(size.h - height, topInset + (size.h - topInset - bottomInset) / 2 - ((rowTop + rowBottom) / 200) * height));
     const px = meta.slots.map(s => ({ width: (s.width / 100) * width + bleed * 2, height: (s.height / 100) * height + bleed * 2 }));
     g = {
       img: { left, top, width, height },

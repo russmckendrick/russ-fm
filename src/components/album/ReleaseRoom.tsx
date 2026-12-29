@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { HEADER_INSET } from '@/hooks/useGlassBand';
 import { useHeaderMotion } from '@/hooks/useHeaderMotion';
 import { Link } from 'react-router-dom';
 import { Vinyl } from '@/components/player';
@@ -128,7 +129,7 @@ function layout(room: Room, w: number, fullH: number, zoom: number, inset: numbe
  * room), and the arm cues back in. Told a change is coming (`ending`) it parks
  * ahead of it; otherwise it parks quickly once `active` has changed.
  */
-export function ReleaseRoom({ records, active, tint, fast = false, ending = false, onShown, overlay, topInset, bottomInset = 0, zoom = 1.5, className }: ReleaseRoomProps) {
+export function ReleaseRoom({ records, active, tint, fast = false, ending = false, onShown, overlay, topInset = HEADER_INSET, bottomInset = 0, zoom = 1.5, className }: ReleaseRoomProps) {
   const box = useRef<HTMLDivElement>(null);
   const motion = useHeaderMotion(box);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
@@ -184,16 +185,14 @@ export function ReleaseRoom({ records, active, tint, fast = false, ending = fals
     return () => window.clearTimeout(t);
   }, [roomState.leaving]);
   const mounted = new Set([currentRoom, records[active]?.room.id, records[(active + 1) % records.length]?.room.id, roomState.leaving]);
-  // The sticky header: 64px, 84px from md.
-  const inset = topInset ?? (size && size.w >= 768 ? 84 : 64);
   const rooms = [...new Map(records.filter(r => mounted.has(r.room.id)).map(r => [r.room.id, r.room])).values()];
-  const activeImg = size && current && loaded.has(current.room.id) ? layout(current.room, size.w, size.h, zoom, inset, bottomInset).img : null;
+  const activeImg = size && current && loaded.has(current.room.id) ? layout(current.room, size.w, size.h, zoom, topInset, bottomInset).img : null;
 
   return (
     <div ref={box} {...motion} className={cn('release-room relative overflow-hidden', className)} style={tint && tint !== 'transparent' ? ({ '--room-wash': tint } as CSSProperties) : undefined}>
       {size &&
         rooms.map(room => {
-          const g = layout(room, size.w, size.h, zoom, inset, bottomInset);
+          const g = layout(room, size.w, size.h, zoom, topInset, bottomInset);
           const on = room.id === current?.room.id;
           // Preload just the next photo. Its layers, record and 3D scene
           // can wait for selection, but keep the outgoing scene intact.
@@ -287,7 +286,7 @@ export function ReleaseRoom({ records, active, tint, fast = false, ending = fals
         overlay?.({
           width: size.w,
           height: size.h,
-          top: inset,
+          top: topInset,
           record: {
             x: activeImg.left + (current.room.record.fx / 100) * activeImg.width,
             y: activeImg.top + (current.room.record.fy / 100) * activeImg.height,

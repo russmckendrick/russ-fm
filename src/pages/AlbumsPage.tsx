@@ -189,12 +189,12 @@ export function AlbumsPage() {
         </FloodBand>
       ) : shelf ? (
         <>
-          {/* Pulled up under the sticky header (64px, 84px from md), which is see-through here. */}
+          {/* Pulled up under the sticky header (64px), which is see-through here. */}
           <IndexRoom
             room="albums"
             tint={flood?.top ?? 'transparent'}
             bottomInset={GLASS_STRADDLE_INSET}
-            className="-mt-16 h-[clamp(420px,120vw,620px)] md:-mt-[84px] md:h-[clamp(500px,70svh,770px)]"
+            className="-mt-16 h-[clamp(420px,120vw,620px)] md:h-[clamp(500px,70svh,770px)]"
             renderSlot={i => {
               const a = shelf[i];
               return a ? (
