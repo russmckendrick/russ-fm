@@ -235,17 +235,25 @@
   "processing_info": {
     "has_local_images": true,
     "local_images_count": 3,
-    "processed_at": "2026-10-31T18:31:04.534201",
+    "processed_at": "2026-12-29T10:24:04.151199",
     "services_used": [
       "discogs",
-      "wikipedia"
+      "wikipedia",
+      "perplexity"
     ]
   },
   "release_name_apple_music": null,
   "release_name_discogs": "Clowns And Jugglers: The Songs Of Syd Barrett",
   "release_name_spotify": null,
   "released": "2026-10-09",
-  "services": {},
+  "services": {
+    "perplexity": {
+      "description": "Clowns and Jugglers: The Songs of Syd Barrett is a wide-ranging tribute to the songwriter whose skewed, storybook lyricism and adventurous psychedelia helped define Pink Floyd’s early sound. The Gonzo Multimedia compilation spans Barrett’s Floyd-era songs and solo work, bringing together live performances, new interpretations and previously unreleased material. Its varied cast includes Pink Floyd associates Rick Wright, Nick Mason and David Gilmour, alongside David Bowie, Kula Shaker, Martha Wainwright, Robyn Hitchcock, Soft Machine and many others.\n\nThe arrangements range from the dreamy pop of Mystery Jets’ “Love You” and the soulful take on “Octopus” by Diana Silveira and the Psychedelic Circus to Kula Shaker’s expansive pairing of “No Good Trying” with “Interstellar Overdrive” and Soft Machine’s long-form “Rhamadan.” Rather than smoothing out Barrett’s eccentricities, the collection highlights the contrast between his playful, childlike songs and their more haunting, exploratory edges. The result is an eclectic celebration of a singular body of work and its enduring influence across psychedelic rock and beyond.",
+      "generated_at": "2026-12-29T10:24:00.042566",
+      "model": "openai/gpt-6-luna",
+      "source": "perplexity"
+    }
+  },
   "spotify_id": null,
   "spotify_url": null,
   "styles": [
@@ -1234,7 +1242,7 @@
       "title": "Arnold Layne (Live At The Royal Albert Hall) "
     }
   ],
-  "updated_at": "2026-10-28T11:59:18.866738+00:00",
+  "updated_at": "2026-12-29T10:24:04.147189",
   "videos": [],
   "vinyl_colours": [
     "Multicolored"
