@@ -217,4 +217,4 @@ it's used by the `artist` command.) The feedback line reports each service's res
 | Last.fm | `api_key` param (+ MD5 signing available) | 60/min |
 | Wikipedia | none (User-Agent only) | 120/min |
 | TheAudioDB | token in URL path | 30/min |
-| Perplexity | Bearer key; `sonar` model | from config (20/min) |
+| Perplexity | Bearer key; Agent API, `fast` effort | from config (20/min) |

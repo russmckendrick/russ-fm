@@ -145,8 +145,9 @@ fn default_audiodb_url() -> String {
 pub struct PerplexityConfig {
     #[serde(default)]
     pub api_key: String,
-    #[serde(default = "default_perplexity_model")]
-    pub model: String,
+    /// Agent API effort level: `fast`, `low`, `medium`, `high`, `xhigh` or `ultra`.
+    #[serde(default = "default_perplexity_effort")]
+    pub effort: String,
     #[serde(default = "default_perplexity_rate")]
     pub rate_limit: u32,
 }
@@ -155,14 +156,14 @@ impl Default for PerplexityConfig {
     fn default() -> Self {
         Self {
             api_key: String::new(),
-            model: default_perplexity_model(),
+            effort: default_perplexity_effort(),
             rate_limit: default_perplexity_rate(),
         }
     }
 }
 
-fn default_perplexity_model() -> String {
-    "sonar".to_string()
+fn default_perplexity_effort() -> String {
+    "fast".to_string()
 }
 fn default_perplexity_rate() -> u32 {
     20

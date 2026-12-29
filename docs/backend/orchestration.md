@@ -719,7 +719,7 @@ updater.update_album_perplexity_description(
     description_data={
         "description": "OK Computer is...",
         "generated_at": "2024-01-15T10:30:00Z",
-        "model": "sonar"
+        "model": "openai/gpt-6-luna"
     }
 )
 ```

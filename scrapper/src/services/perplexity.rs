@@ -1,7 +1,10 @@
-//! Perplexity AI client — generates album descriptions and artist biographies.
+//! Perplexity Agent API client — generates album descriptions and artist biographies.
 //!
-//! The system prompts and user-prompt assembly are ported verbatim from the Python service;
-//! they force the model to always produce output. Output is cleaned the same way.
+//! The system prompts and user-prompt assembly are ported from the Python service; they force
+//! the model to always produce output. Output is cleaned the same way. The prompts also ask
+//! for a web search, because ours replace the built-in ones that would otherwise do so.
+
+use std::time::Duration;
 
 use once_cell::sync::Lazy;
 use regex::Regex;
@@ -10,20 +13,30 @@ use serde_json::{json, Value};
 use super::http::{build_client, with_retry, Limiter, ServiceError, ServiceResult};
 use crate::config::Config;
 
-const BASE: &str = "https://api.perplexity.ai";
+const AGENT_URL: &str = "https://api.perplexity.ai/v1/agent";
 
-const ALBUM_SYSTEM: &str = "You are a knowledgeable music critic and historian writing for a music collection website. CRITICAL RULES: 1) You MUST always provide a 2-3 paragraph description - NEVER refuse, NEVER ask for clarification, NEVER say you cannot find information. 2) If it's a self-titled album, describe that album. 3) If it's a reissue, describe the original album and mention the reissue. 4) If it's a box set or compilation, describe its contents and significance. 5) If search results are limited, use your knowledge to write a helpful description anyway. Focus on musical style, significance, and reception. Be factual and concise.";
+/// Searching and writing in one request can outlast the shared client's 30 seconds.
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(120);
 
-const ARTIST_SYSTEM: &str = "You are a knowledgeable music historian writing artist biographies for a music collection website. CRITICAL RULES: 1) You MUST always provide a 2-3 paragraph biography - NEVER refuse, NEVER ask for clarification, NEVER say you cannot find information. 2) Focus on the correct artist matching the name given - if multiple artists share a name, use genre context to identify the right one. 3) Cover the artist's background, musical style, key releases, and significance. Be factual and concise. 4) Output ONLY the biography paragraphs, nothing else.";
+const ALBUM_SYSTEM: &str = "You are a knowledgeable music critic and historian writing for a music collection website. Always use the web search tool before writing. CRITICAL RULES: 1) You MUST always provide a 2-3 paragraph description - NEVER refuse, NEVER ask for clarification, NEVER say you cannot find information. 2) If it's a self-titled album, describe that album. 3) If it's a reissue, describe the original album and mention the reissue. 4) If it's a box set or compilation, describe its contents and significance. 5) If search results are limited, use your knowledge to write a helpful description anyway. Focus on musical style, significance, and reception. Be factual and concise.";
+
+const ARTIST_SYSTEM: &str = "You are a knowledgeable music historian writing artist biographies for a music collection website. Always use the web search tool before writing. CRITICAL RULES: 1) You MUST always provide a 2-3 paragraph biography - NEVER refuse, NEVER ask for clarification, NEVER say you cannot find information. 2) Focus on the correct artist matching the name given - if multiple artists share a name, use genre context to identify the right one. 3) Cover the artist's background, musical style, key releases, and significance. Be factual and concise. 4) Output ONLY the biography paragraphs, nothing else.";
 
 #[derive(Clone)]
 pub struct PerplexityService {
     client: reqwest::Client,
     api_key: String,
-    model: String,
+    effort: String,
     limiter: Limiter,
     retries: u32,
-    retry_delay: std::time::Duration,
+    retry_delay: Duration,
+}
+
+/// Generated text, and the model that wrote it.
+#[derive(Debug, PartialEq)]
+struct Answer {
+    text: String,
+    model: String,
 }
 
 impl PerplexityService {
@@ -31,10 +44,10 @@ impl PerplexityService {
         Self {
             client: build_client("MusicCollectionManager/1.0"),
             api_key: cfg.perplexity.api_key.clone(),
-            model: if cfg.perplexity.model.is_empty() { "sonar".into() } else { cfg.perplexity.model.clone() },
+            effort: if cfg.perplexity.effort.is_empty() { "fast".into() } else { cfg.perplexity.effort.clone() },
             limiter: Limiter::per_minute(cfg.perplexity.rate_limit.max(1)),
             retries: cfg.processing.retry_attempts,
-            retry_delay: std::time::Duration::from_secs(cfg.processing.retry_delay),
+            retry_delay: Duration::from_secs(cfg.processing.retry_delay),
         }
     }
 
@@ -42,52 +55,33 @@ impl PerplexityService {
         !self.api_key.is_empty()
     }
 
-    async fn chat(&self, system: &str, user: &str, max_tokens: u32) -> ServiceResult<String> {
+    async fn ask(&self, instructions: &str, input: &str) -> ServiceResult<Answer> {
         if self.api_key.is_empty() {
             return Err(ServiceError::Auth("perplexity api_key missing".into()));
         }
-        let body = json!({
-            "model": self.model,
-            "messages": [
-                {"role": "system", "content": system},
-                {"role": "user", "content": user},
-            ],
-            "max_tokens": max_tokens,
-            "temperature": 0.3,
-        });
-        let url = format!("{BASE}/chat/completions");
-        let content = with_retry(self.retries, self.retry_delay, || async {
+        let body = request_body(&self.effort, instructions, input);
+        with_retry(self.retries, self.retry_delay, || async {
             self.limiter.acquire().await;
             let resp = self
                 .client
-                .post(&url)
+                .post(AGENT_URL)
+                .timeout(REQUEST_TIMEOUT)
                 .bearer_auth(&self.api_key)
                 .json(&body)
                 .send()
                 .await?;
             match resp.status().as_u16() {
-                200 => {
-                    let v: Value = resp.json().await?;
-                    v.get("choices")
-                        .and_then(|c| c.get(0))
-                        .and_then(|c| c.get("message"))
-                        .and_then(|m| m.get("content"))
-                        .and_then(|c| c.as_str())
-                        .map(|s| s.trim().to_string())
-                        .ok_or_else(|| ServiceError::Unexpected("perplexity: no content".into()))
-                }
+                200 => read_answer(&resp.json().await?),
                 401 | 403 => Err(ServiceError::Auth("perplexity auth failed".into())),
                 429 => Err(ServiceError::RateLimited),
                 s => Err(ServiceError::Unexpected(format!("perplexity status {s}"))),
             }
         })
-        .await?;
-        Ok(clean_text(&content))
+        .await
     }
 
     pub async fn health_check(&self) -> ServiceResult<String> {
-        // The API requires max_tokens >= 16.
-        self.chat("You are a helpful assistant.", "Say 'OK' if you can hear me.", 16).await?;
+        self.ask("You are a helpful assistant. Do not search the web.", "Say 'OK' if you can hear me.").await?;
         Ok("api key valid".into())
     }
 
@@ -117,11 +111,11 @@ impl PerplexityService {
         }
         prompt.push_str(" Write the description NOW. Do not ask questions or request clarification. If this is a self-titled album, describe that album. If it's a reissue or remaster, describe the original album. If it's a box set or compilation, describe its contents. Output ONLY the 2-3 paragraph description, nothing else.");
 
-        let description = self.chat(ALBUM_SYSTEM, &prompt, 500).await?;
+        let answer = self.ask(ALBUM_SYSTEM, &prompt).await?;
         Ok(json!({
-            "description": description,
+            "description": answer.text,
             "generated_at": crate::util::now_iso(),
-            "model": self.model,
+            "model": answer.model,
             "source": "perplexity",
         }))
     }
@@ -145,20 +139,57 @@ impl PerplexityService {
         }
         prompt.push_str(" Write the biography NOW. Do not ask questions or request clarification. Output ONLY the 2-3 paragraph biography, nothing else.");
 
-        let biography = self.chat(ARTIST_SYSTEM, &prompt, 600).await?;
+        let answer = self.ask(ARTIST_SYSTEM, &prompt).await?;
         Ok(json!({
-            "biography": biography,
+            "biography": answer.text,
             "generated_at": crate::util::now_iso(),
-            "model": self.model,
+            "model": answer.model,
             "source": "perplexity",
         }))
     }
 }
 
-/// Clean model output: strip citation brackets, markdown emphasis, edge quotes; normalize
+/// The effort level picks the model, search settings and limits, so none are sent here.
+fn request_body(effort: &str, instructions: &str, input: &str) -> Value {
+    json!({ "effort": effort, "instructions": instructions, "input": input })
+}
+
+/// Read the cleaned text out of an Agent API response. Anything but a completed response is an
+/// error, so a cut-off description is never stored.
+fn read_answer(v: &Value) -> ServiceResult<Answer> {
+    let status = v.get("status").and_then(|s| s.as_str()).unwrap_or("unknown");
+    if status != "completed" {
+        let reason = v
+            .pointer("/error/message")
+            .or_else(|| v.pointer("/incomplete_details/reason"))
+            .and_then(|r| r.as_str())
+            .unwrap_or("no reason given");
+        return Err(ServiceError::Unexpected(format!("perplexity response {status}: {reason}")));
+    }
+
+    // `output` also lists the searches that were run; only message items hold the answer.
+    let items = |v: &Value, key: &str| v.get(key).and_then(|i| i.as_array()).cloned().unwrap_or_default();
+    let is_type = |v: &Value, kind: &str| v.get("type").and_then(|t| t.as_str()) == Some(kind);
+    let raw: String = items(v, "output")
+        .iter()
+        .filter(|item| is_type(item, "message"))
+        .flat_map(|item| items(item, "content"))
+        .filter(|part| is_type(part, "output_text"))
+        .filter_map(|part| part.get("text").and_then(|t| t.as_str()).map(str::to_string))
+        .collect();
+
+    let text = clean_text(&raw);
+    if text.is_empty() {
+        return Err(ServiceError::Unexpected("perplexity: no content".into()));
+    }
+    let model = v.get("model").and_then(|m| m.as_str()).unwrap_or("unknown").to_string();
+    Ok(Answer { text, model })
+}
+
+/// Clean model output: strip citation markers (`[1]` or `[web:1]`), markdown emphasis, edge quotes; normalize
 /// paragraphs to double-newline separation.
 fn clean_text(text: &str) -> String {
-    static CITES: Lazy<Regex> = Lazy::new(|| Regex::new(r"\[\d+\]").unwrap());
+    static CITES: Lazy<Regex> = Lazy::new(|| Regex::new(r"[ \t]*\[(?:[a-z_]+:)?\d+\]").unwrap());
     static WS: Lazy<Regex> = Lazy::new(|| Regex::new(r"[ \t]+").unwrap());
     let mut s = CITES.replace_all(text, "").to_string();
     s = s.replace("**", "").replace('*', "");
@@ -172,4 +203,58 @@ fn clean_text(text: &str) -> String {
         .map(|l| l.to_string())
         .collect();
     paragraphs.join("\n\n")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn response(status: &str, text: &str) -> Value {
+        json!({
+            "status": status,
+            "model": "openai/gpt-6-luna",
+            "error": null,
+            "incomplete_details": null,
+            "output": [
+                {"type": "search_results", "results": [{"id": 1, "title": "Review", "url": "https://example.com"}]},
+                {"type": "message", "role": "assistant", "content": [{"type": "output_text", "text": text}]},
+            ],
+        })
+    }
+
+    #[test]
+    fn request_sends_an_effort_level_and_no_model() {
+        // The Agent API rejects the old Sonar model names.
+        assert_eq!(
+            request_body("fast", "Be concise.", "Describe Hup."),
+            json!({"effort": "fast", "instructions": "Be concise.", "input": "Describe Hup."})
+        );
+    }
+
+    #[test]
+    fn reads_the_message_text_and_the_model_that_wrote_it() {
+        let answer = read_answer(&response("completed", "**Hup** came out in 1989.[1][2]\n\nIt reached number five [web:3].")).unwrap();
+        assert_eq!(answer.text, "Hup came out in 1989.\n\nIt reached number five.");
+        assert_eq!(answer.model, "openai/gpt-6-luna");
+    }
+
+    #[test]
+    fn rejects_unfinished_and_empty_responses() {
+        let mut cut_off = response("incomplete", "Hup came out in");
+        cut_off["incomplete_details"] = json!({"reason": "max_output_tokens"});
+        assert!(read_answer(&cut_off).unwrap_err().to_string().contains("incomplete: max_output_tokens"));
+
+        let mut failed = response("failed", "");
+        failed["error"] = json!({"message": "Upstream error"});
+        assert!(read_answer(&failed).unwrap_err().to_string().contains("failed: Upstream error"));
+
+        assert!(read_answer(&response("completed", " [1] ")).is_err());
+    }
+
+    #[test]
+    fn config_still_loads_with_the_retired_model_setting() {
+        let cfg: crate::config::PerplexityConfig =
+            serde_json::from_value(json!({"api_key": "k", "model": "sonar", "rate_limit": 20})).unwrap();
+        assert_eq!(cfg.effort, "fast");
+    }
 }

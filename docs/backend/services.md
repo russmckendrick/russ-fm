@@ -578,7 +578,8 @@ album = service.get_album_by_id("2110923")
 
 ## PerplexityService (`services/perplexity/perplexity_service.py`)
 
-Perplexity AI for generating album descriptions.
+Perplexity's Agent API for generating album descriptions. The request and response are covered in
+[Perplexity AI Integration](../api-integrations/perplexity.md#api-request).
 
 ### Configuration
 
@@ -586,7 +587,7 @@ Perplexity AI for generating album descriptions.
 {
   "perplexity": {
     "api_key": "YOUR_API_KEY",
-    "model": "sonar",
+    "effort": "fast",
     "rate_limit": 20
   }
 }
@@ -619,9 +620,8 @@ result = service.generate_album_description(
 # Returns: {
 #   "description": "OK Computer, released in 1997, marked...",
 #   "generated_at": "2024-01-15T10:30:00Z",
-#   "model": "sonar",
-#   "prompt_tokens": 150,
-#   "completion_tokens": 250
+#   "model": "openai/gpt-6-luna",
+#   "source": "perplexity"
 # }
 ```
 

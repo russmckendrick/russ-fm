@@ -446,7 +446,7 @@ including search, artist listings and boxset discovery. Use the shared Rust
   },
   "perplexity": {
     "api_key": "API_KEY",
-    "model": "sonar",
+    "effort": "fast",
     "rate_limit": 20
   },
   "database": {

@@ -171,7 +171,7 @@ flowchart TD
   },
   "perplexity": {
     "api_key": "YOUR_API_KEY",
-    "model": "sonar",
+    "effort": "fast",
     "rate_limit": 20
   }
 }

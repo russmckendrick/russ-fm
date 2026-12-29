@@ -6,10 +6,13 @@ are the fallback (see [pages.md](../frontend/pages.md), AlbumDetailPage).
 
 ## Overview
 
-- **Base URL**: `https://api.perplexity.ai`
+- **Endpoint**: `POST https://api.perplexity.ai/v1/agent` ([Agent API](https://docs.perplexity.ai/docs/agent-api/quickstart.md))
 - **Auth**: API key
 - **Rate Limit**: 20 requests/minute
-- **Model**: Sonar (default)
+- **Effort level**: `fast` (default)
+
+The Agent API replaced the Sonar chat models, which Perplexity stopped supporting on
+27 September 2026.
 
 ## Configuration
 
@@ -17,11 +20,15 @@ are the fallback (see [pages.md](../frontend/pages.md), AlbumDetailPage).
 {
   "perplexity": {
     "api_key": "YOUR_API_KEY",
-    "model": "sonar",
+    "effort": "fast",
     "rate_limit": 20
   }
 }
 ```
+
+`effort` picks the model, search settings and limits together: `fast`, `low`, `medium`, `high`,
+`xhigh` or `ultra`. Higher levels research more deeply, and cost more and take longer. An old
+`model` setting is ignored, so existing config files keep working.
 
 ### Getting Credentials
 
@@ -79,9 +86,8 @@ result = service.generate_album_description(
 {
     "description": "OK Computer, released in 1997 by Radiohead, marked a pivotal moment in alternative rock history. The album departed from the more conventional guitar-driven sound of their earlier work, incorporating electronic elements, atmospheric textures, and themes of modern alienation.\n\nCritically acclaimed upon release, OK Computer is widely regarded as one of the greatest albums ever made. Tracks like 'Paranoid Android,' 'Karma Police,' and 'No Surprises' showcase the band's ability to blend complex arrangements with emotionally resonant songwriting.\n\nThe album's exploration of technology, disconnection, and anxiety proved prescient, influencing countless artists and remaining culturally relevant decades after its release.",
     "generated_at": "2024-01-15T10:30:00Z",
-    "model": "sonar",
-    "prompt_tokens": 150,
-    "completion_tokens": 250
+    "model": "openai/gpt-6-luna",
+    "source": "perplexity"
 }
 ```
 
@@ -115,36 +121,25 @@ Write 2-3 paragraphs focusing on the album's sound, significance, and reception.
 
 ### API Request
 
-```python
-import requests
-
-def generate_description(artist, album, year, genres, labels):
-    response = requests.post(
-        "https://api.perplexity.ai/chat/completions",
-        headers={
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json"
-        },
-        json={
-            "model": "sonar",
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt}
-            ],
-            "max_tokens": 500,
-            "temperature": 0.7
-        }
-    )
-
-    data = response.json()
-    return {
-        "description": data["choices"][0]["message"]["content"],
-        "generated_at": datetime.utcnow().isoformat() + "Z",
-        "model": "sonar",
-        "prompt_tokens": data["usage"]["prompt_tokens"],
-        "completion_tokens": data["usage"]["completion_tokens"]
-    }
+```json
+{
+  "effort": "fast",
+  "instructions": "You are a knowledgeable music critic and historian...",
+  "input": "Write a 2-3 paragraph description of \"OK Computer\" by Radiohead..."
+}
 ```
+
+- `instructions` replaces the effort level's own prompt, which is what normally tells the model to
+  search. The scrapper's prompts therefore ask for a web search themselves.
+- No output limit is sent. The search step would use up part of it and could cut the text short.
+- Requests time out after 120 seconds.
+
+### API Response
+
+The text is in the `output_text` parts of the `message` items in `output`; other items list the
+searches that were run. Citation markers (`[1]` or `[web:1]`) and markdown emphasis are removed.
+A response whose `status` is not `completed` counts as an error, so a cut-off description is never
+saved.
 
 ---
 
@@ -256,7 +251,7 @@ db.update_release_perplexity_description(
     description={
         "description": "Generated text...",
         "generated_at": "2024-01-15T10:30:00Z",
-        "model": "sonar"
+        "model": "openai/gpt-6-luna"
     }
 )
 ```
@@ -272,7 +267,7 @@ updater.update_album_perplexity_description(
     description_data={
         "description": "Generated text...",
         "generated_at": "2024-01-15T10:30:00Z",
-        "model": "sonar"
+        "model": "openai/gpt-6-luna"
     }
 )
 ```
@@ -286,9 +281,8 @@ updater.update_album_perplexity_description(
       "perplexity": {
         "description": "OK Computer, released in 1997...",
         "generated_at": "2024-01-15T10:30:00Z",
-        "model": "sonar",
-        "prompt_tokens": 150,
-        "completion_tokens": 250
+        "model": "openai/gpt-6-luna",
+        "source": "perplexity"
       }
     }
   }
@@ -317,7 +311,7 @@ except ServiceError as e:
 
 When a Perplexity API key is configured, the backend generates an album description
 from the artist, album, year, genres, and labels, and stores the returned text plus
-`generated_at`, `model`, and token counts under
+`generated_at`, `source` and `model` (the model that wrote it; older records say `sonar`) under
 `raw_data.services.perplexity` (see [JSON Structure](#json-structure) above). It is only
 invoked as a fallback when no editorial notes or wiki content are available.
 

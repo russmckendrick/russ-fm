@@ -218,7 +218,7 @@ R2_PUBLIC_DOMAIN=https://assets.russ.fm
 
   "perplexity": {
     "api_key": "YOUR_API_KEY",
-    "model": "sonar",
+    "effort": "fast",
     "rate_limit": 20
   },
 
@@ -300,7 +300,7 @@ quota waits internally. Restart the web server after changing the token.
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | api_key | string | - | Perplexity API key |
-| model | string | "sonar" | AI model to use |
+| effort | string | "fast" | Agent API effort level: `fast`, `low`, `medium`, `high`, `xhigh` or `ultra`. An old `model` setting is ignored |
 | rate_limit | int | 20 | Requests per minute |
 
 #### database
